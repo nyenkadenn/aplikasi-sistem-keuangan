@@ -21,6 +21,9 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/laporan/cetak', [ReportController::class, 'print'])->name('reports.print');
 
     Route::middleware(['role:admin,bendahara'])->group(function () {
+        Route::get('/transaksi/detail/{transaction}', [TransactionController::class, 'show'])->name('transactions.show');
+        Route::get('/lampiran/{attachment}/download', [TransactionController::class, 'download'])->name('transactions.file.download');
+
         Route::get('/transaksi/{type}', [TransactionController::class, 'index'])->name('transactions.index');
         Route::post('/transaksi/{type}', [TransactionController::class, 'store'])->name('transactions.store');
         Route::delete('/transaksi/{transaction}', [TransactionController::class, 'destroy'])->name('transactions.destroy');
