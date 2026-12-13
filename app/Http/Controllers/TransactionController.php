@@ -2,68 +2,78 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreTransactionRequest;
 use App\Models\Category;
 use App\Models\Transaction;
-use Illuminate\Http\Request;
+use App\Models\TransactionAttachment;
+use App\Services\FinancialFileService;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 
 class TransactionController extends Controller
 {
-    public function index(Request $request, $type)
+    public function __construct(private FinancialFileService $files)
     {
-        abort_unless(in_array($type, ['pemasukan', 'pengeluaran']), 404);
+    }
 
-        $query = Transaction::with('category', 'user')->where('type', $type);
+    public function index(string $type)
+    {
+        abort_unless(in_array($type, ['pemasukan', 'pengeluaran'], true), 404);
 
-        if ($request->filled('start_date') && $request->filled('end_date')) {
-            $query->whereBetween('transaction_date', [$request->start_date, $request->end_date]);
-        }
+        $transactions = Transaction::with(['category', 'user', 'attachments'])
+            ->where('type', $type)
+            ->orderByDesc('transaction_date')
+            ->orderByDesc('id')
+            ->paginate(15);
 
-        if ($request->filled('category_id')) {
-            $query->where('category_id', $request->category_id);
-        }
-
-        $transactions = $query->latest('transaction_date')->paginate(10);
-        $categories = Category::where('type', $type)->get();
+        $categories = Category::where('type', $type)->orderBy('name')->get();
 
         return view('transactions.index', compact('transactions', 'categories', 'type'));
     }
 
-    public function store(Request $request, $type)
+    public function store(StoreTransactionRequest $request, string $type)
     {
-        abort_unless(in_array($type, ['pemasukan', 'pengeluaran']), 404);
+        abort_unless(in_array($type, ['pemasukan', 'pengeluaran'], true), 404);
 
-        $request->validate([
-            'category_id' => 'required|exists:categories,id',
-            'amount' => 'required|numeric|min:100',
-            'transaction_date' => 'required|date',
-            'description' => 'required|string|max:255',
-            'proof_file' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048'
-        ]);
+        $data = $request->validated();
+        unset($data['attachments']);
 
-        $filePath = null;
-        if ($request->hasFile('proof_file')) {
-            $filePath = $request->file('proof_file')->store('proofs', 'public');
+        $data['user_id'] = Auth::id();
+        $data['type']    = $type;
+
+        $transaction = Transaction::create($data);
+
+        if ($request->hasFile('attachments')) {
+            $this->files->attachMany($transaction, $request->file('attachments'), Auth::id());
         }
 
-        Transaction::create([
-            'user_id' => auth()->id(),
-            'category_id' => $request->category_id,
-            'type' => $type,
-            'amount' => $request->amount,
-            'transaction_date' => $request->transaction_date,
-            'description' => $request->description,
-            'proof_file' => $filePath
-        ]);
+        return redirect()
+            ->route('transactions.index', $type)
+            ->with('success', ucfirst($type) . ' berhasil disimpan' . ($request->hasFile('attachments') ? ' beserta lampiran.' : '.'));
+    }
 
-        return back()->with('success', 'Data ' . ucfirst($type) . ' berhasil dicatat.');
+    public function show(Transaction $transaction)
+    {
+        $transaction->load(['category', 'user', 'attachments.uploader']);
+
+        return view('transactions.show', compact('transaction'));
+    }
+
+    public function download(TransactionAttachment $attachment)
+    {
+        $disk = Storage::disk(FinancialFileService::DISK);
+
+        abort_unless($disk->exists($attachment->storage_path), 404);
+
+        return $disk->download($attachment->storage_path, $attachment->original_name);
     }
 
     public function destroy(Transaction $transaction)
     {
-        if ($transaction->proof_file) {
-            Storage::disk('public')->delete($transaction->proof_file);
+        foreach ($transaction->attachments as $attachment) {
+            $this->files->delete($attachment);
         }
+
         $transaction->delete();
 
         return back()->with('success', 'Transaksi berhasil dihapus.');
