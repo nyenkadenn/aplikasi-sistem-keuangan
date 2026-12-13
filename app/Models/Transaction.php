@@ -2,10 +2,15 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Transaction extends Model
 {
+    use HasFactory;
+
     protected $fillable = [
         'user_id',
         'category_id',
@@ -13,16 +18,26 @@ class Transaction extends Model
         'amount',
         'transaction_date',
         'description',
-        'proof_file'
+        'proof_file',
     ];
 
-    public function user()
+    protected $casts = [
+        'transaction_date' => 'date',
+        'amount'           => 'decimal:2',
+    ];
+
+    public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
-    public function category()
+    public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
+    }
+
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(TransactionAttachment::class)->latest('id');
     }
 }
