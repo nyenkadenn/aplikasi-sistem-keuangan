@@ -5,8 +5,10 @@ return [
         resource_path('views'),
     ],
 
+    // Jangan gunakan realpath() karena direktori compiled bisa belum ada
+    // pada runtime serverless (Vercel) sehingga realpath() menghasilkan false.
     'compiled' => env(
         'VIEW_COMPILED_PATH',
-        realpath(storage_path('framework/views'))
+        storage_path('framework/views')
     ),
 ];
