@@ -101,21 +101,29 @@ class ReportController extends Controller
             ->orderBy('transaction_date', 'asc')
             ->get();
 
-        $filename = "laporan_kas_st_martinus_{$startDate}_sd_{$endDate}.csv";
-        $lines = ["tanggal,tipe,kategori,keterangan,nominal,petugas"];
+        $filename = 'laporan_kas_st_martinus_' . $startDate . '_sd_' . $endDate . '.csv';
+        $lines = ['tanggal,tipe,kategori,keterangan,nominal,petugas'];
 
         foreach ($transactions as $t) {
             $cat = str_replace('"', '""', $t->category->name ?? '-');
             $desc = str_replace('"', '""', $t->description);
             $user = str_replace('"', '""', $t->user->name ?? '-');
-            $lines[] = "{$t->transaction_date},{$t->type},"{$cat}","{$desc}",{$t->amount},"{$user}"";
+            $lines[] = sprintf(
+                '%s,%s,"%s","%s",%s,"%s"',
+                $t->transaction_date,
+                $t->type,
+                $cat,
+                $desc,
+                $t->amount,
+                $user
+            );
         }
 
         $csv = "\xEF\xBB\xBF" . implode("\n", $lines);
 
         return response($csv, 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => "attachment; filename="{$filename}"",
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
         ]);
     }
 }
