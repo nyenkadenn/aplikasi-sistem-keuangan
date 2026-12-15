@@ -80,17 +80,30 @@ class FinancialUploadController extends Controller
         $this->ensureTableExists();
 
         $request->validate([
-            'financial_file' => 'nullable|file|max:5120',
+            'financial_file' => 'nullable|file|max:10240',
             'parsed_payload' => 'nullable|string',
             'file_name_client' => 'nullable|string|max:255',
             'import_mode' => 'required|in:preview_only,import_now',
         ]);
 
         $rows = [];
-        $fileName = 'file-keuangan.csv';
-        $ext = 'csv';
+        $fileName = 'file-keuangan.xlsx';
+        $ext = 'xlsx';
 
-        if ($request->hasFile('financial_file')) {
+        // Prioritas 1: Payload hasil ekstraksi multi-sheet SheetJS dari browser (sangat akurat untuk .xls / .xlsx multi-tab)
+        if ($request->filled('parsed_payload')) {
+            $decoded = json_decode($request->parsed_payload, true);
+            if (is_array($decoded)) {
+                $rows = $this->normalizeRawRows($decoded);
+                if ($request->filled('file_name_client')) {
+                    $fileName = $request->file_name_client;
+                    $ext = strtolower(pathinfo($fileName, PATHINFO_EXTENSION) ?: 'xlsx');
+                }
+            }
+        }
+
+        // Prioritas 2: Server-side parser untuk file yang diunggah langsung (.xlsx multi-sheet, .csv, .txt, .json)
+        if (empty($rows) && $request->hasFile('financial_file')) {
             $file = $request->file('financial_file');
             $fileName = $file->getClientOriginalName();
             $ext = strtolower($file->getClientOriginalExtension());
@@ -107,24 +120,12 @@ class FinancialUploadController extends Controller
                     $rows = $this->normalizeRawRows($rawJson);
                 }
             } elseif ($ext === 'xlsx' && class_exists(ZipArchive::class)) {
-                $rows = $this->parseXlsxFile($file->getRealPath());
-            }
-        }
-
-        // Fallback dari parser SheetJS client-side (mendukung .xls / .xlsx penuh meskipun ekstensi zip PHP tidak aktif)
-        if (empty($rows) && $request->filled('parsed_payload')) {
-            $decoded = json_decode($request->parsed_payload, true);
-            if (is_array($decoded)) {
-                $rows = $this->normalizeRawRows($decoded);
-                if ($request->filled('file_name_client')) {
-                    $fileName = $request->file_name_client;
-                    $ext = strtolower(pathinfo($fileName, PATHINFO_EXTENSION) ?: 'xlsx');
-                }
+                $rows = $this->parseXlsxMultiSheet($file->getRealPath());
             }
         }
 
         if (empty($rows)) {
-            return back()->with('error', 'File keuangan gagal dibaca atau tidak berisi baris data yang valid. Pastikan kolom Tanggal, Tipe/Jenis, Kategori, Keterangan, dan Nominal tersedia.');
+            return back()->with('error', 'File keuangan gagal dibaca atau tidak berisi baris nominal transaksi yang valid. Pastikan kolom Tanggal, Keterangan, serta Nominal (atau Masuk / Keluar) terisi angka.');
         }
 
         $totalPemasukan = collect($rows)->where('type', 'pemasukan')->sum('amount');
@@ -152,8 +153,8 @@ class FinancialUploadController extends Controller
             DB::commit();
 
             $msg = $imported
-                ? 'File "' . $fileName . '" berhasil dibaca (' . count($rows) . ' baris) dan langsung dimasukkan ke Pembukuan Kas & Laporan!'
-                : 'File "' . $fileName . '" berhasil diupload dan terbaca (' . count($rows) . ' baris). Silakan tinjau tabel di bawah.';
+                ? 'File "' . $fileName . '" berhasil dibaca (' . count($rows) . ' transaksi) dan langsung dimasukkan ke Pembukuan Kas Utama & Laporan!'
+                : 'File "' . $fileName . '" berhasil diupload dan terbaca (' . count($rows) . ' transaksi). Silakan tinjau rinciannya di bawah.';
 
             return redirect()->route('uploads.index', ['view' => $upload->id])->with('success', $msg);
         } catch (\Throwable $e) {
@@ -196,22 +197,29 @@ class FinancialUploadController extends Controller
 
     private function insertRowsToTransactions(array $rows): void
     {
-        foreach ($rows as $row) {
-            $category = Category::whereRaw('LOWER(name) = ?', [strtolower($row['category'])])
-                ->where('type', $row['type'])
-                ->first();
+        $categoryCache = [];
 
-            if (!$category) {
-                $category = Category::create([
-                    'name' => $row['category'],
-                    'type' => $row['type'],
-                    'description' => 'Kategori otomatis dari upload file keuangan',
-                ]);
+        foreach ($rows as $row) {
+            $cacheKey = strtolower($row['type'] . '|' . $row['category']);
+
+            if (!isset($categoryCache[$cacheKey])) {
+                $category = Category::whereRaw('LOWER(name) = ?', [strtolower($row['category'])])
+                    ->where('type', $row['type'])
+                    ->first();
+
+                if (!$category) {
+                    $category = Category::create([
+                        'name' => $row['category'],
+                        'type' => $row['type'],
+                        'description' => 'Kategori otomatis dari upload file laporan keuangan',
+                    ]);
+                }
+                $categoryCache[$cacheKey] = $category->id;
             }
 
             Transaction::create([
                 'user_id' => auth()->id(),
-                'category_id' => $category->id,
+                'category_id' => $categoryCache[$cacheKey],
                 'type' => $row['type'],
                 'amount' => $row['amount'],
                 'transaction_date' => $row['transaction_date'],
@@ -223,7 +231,6 @@ class FinancialUploadController extends Controller
     private function parseCsvFile(string $path): array
     {
         $content = file_get_contents($path);
-        // Hapus UTF-8 BOM jika ada
         $content = preg_replace('/^\xEF\xBB\xBF/', '', $content);
         $lines = preg_split('/\r\n|\r|\n/', trim($content));
 
@@ -231,35 +238,29 @@ class FinancialUploadController extends Controller
             return [];
         }
 
-        // Deteksi delimiter koma atau titik koma (Excel Indonesia sering memakai ';')
         $firstLine = $lines[0];
         $delimiter = (substr_count($firstLine, ';') > substr_count($firstLine, ',')) ? ';' : ',';
 
-        $headers = array_map(fn($h) => strtolower(trim($h)), str_getcsv($firstLine, $delimiter));
-        $rawAssoc = [];
-
-        for ($i = 1; $i < count($lines); $i++) {
-            if (trim($lines[$i]) === '') {
+        $matrix = [];
+        foreach ($lines as $line) {
+            if (trim($line) === '') {
                 continue;
             }
-            $cols = str_getcsv($lines[$i], $delimiter);
-            $item = [];
-            foreach ($headers as $idx => $headerName) {
-                $item[$headerName] = $cols[$idx] ?? '';
-            }
-            $rawAssoc[] = $item;
+            $matrix[] = str_getcsv($line, $delimiter);
         }
 
+        $rawAssoc = $this->extractTableFromMatrix($matrix, 'CSV');
         return $this->normalizeRawRows($rawAssoc);
     }
 
-    private function parseXlsxFile(string $path): array
+    private function parseXlsxMultiSheet(string $path): array
     {
         $zip = new ZipArchive();
         if ($zip->open($path) !== true) {
             return [];
         }
 
+        // 1. Baca sharedStrings.xml
         $sharedStrings = [];
         if (($ssXml = $zip->getFromName('xl/sharedStrings.xml')) !== false) {
             $xml = @simplexml_load_string($ssXml);
@@ -278,62 +279,142 @@ class FinancialUploadController extends Controller
             }
         }
 
-        $sheetXml = $zip->getFromName('xl/worksheets/sheet1.xml');
+        // 2. Petakan urutan sheet dan namanya dari xl/workbook.xml & xl/_rels/workbook.xml.rels
+        $sheetFiles = [];
+        $relsMap = [];
+        if (($relsXml = $zip->getFromName('xl/_rels/workbook.xml.rels')) !== false) {
+            $rXml = @simplexml_load_string($relsXml);
+            if ($rXml) {
+                foreach ($rXml->Relationship as $rel) {
+                    $id = (string) $rel['Id'];
+                    $target = (string) $rel['Target'];
+                    if (str_contains($target, 'worksheets/')) {
+                        $relsMap[$id] = 'xl/' . ltrim($target, '/');
+                    }
+                }
+            }
+        }
+
+        if (($wbXml = $zip->getFromName('xl/workbook.xml')) !== false) {
+            $wXml = @simplexml_load_string($wbXml);
+            if ($wXml && isset($wXml->sheets->sheet)) {
+                foreach ($wXml->sheets->sheet as $sh) {
+                    $name = (string) $sh['name'];
+                    $attrs = $sh->attributes('http://schemas.openxmlformats.org/officeDocument/2006/relationships');
+                    $rid = isset($attrs['id']) ? (string) $attrs['id'] : '';
+                    if ($rid && isset($relsMap[$rid])) {
+                        $sheetFiles[] = ['name' => $name, 'path' => $relsMap[$rid]];
+                    }
+                }
+            }
+        }
+
+        if (empty($sheetFiles)) {
+            for ($s = 1; $s <= 20; $s++) {
+                $p = "xl/worksheets/sheet{$s}.xml";
+                if ($zip->locateName($p) !== false) {
+                    $sheetFiles[] = ['name' => "Sheet{$s}", 'path' => $p];
+                }
+            }
+        }
+
+        // 3. Ekstrak seluruh sheet dan gabungkan
+        $allRawAssoc = [];
+        foreach ($sheetFiles as $sf) {
+            $sheetXml = $zip->getFromName($sf['path']);
+            if ($sheetXml === false) {
+                continue;
+            }
+            $xml = @simplexml_load_string($sheetXml);
+            if (!$xml || !isset($xml->sheetData->row)) {
+                continue;
+            }
+
+            $matrix = [];
+            foreach ($xml->sheetData->row as $row) {
+                $rowCells = [];
+                foreach ($row->c as $c) {
+                    $ref = (string) $c['r'];
+                    $colLetters = preg_replace('/[0-9]/', '', $ref);
+                    $colIndex = $this->columnIndexFromString($colLetters);
+
+                    $type = (string) $c['t'];
+                    $val = isset($c->v) ? (string) $c->v : '';
+                    if ($type === 's') {
+                        $val = $sharedStrings[(int) $val] ?? '';
+                    } elseif ($type === 'inlineStr') {
+                        $val = isset($c->is->t) ? (string) $c->is->t : '';
+                    }
+                    $rowCells[$colIndex] = trim($val);
+                }
+                if (!empty($rowCells)) {
+                    $maxIdx = max(array_keys($rowCells));
+                    $ordered = [];
+                    for ($k = 0; $k <= $maxIdx; $k++) {
+                        $ordered[] = $rowCells[$k] ?? '';
+                    }
+                    $matrix[] = $ordered;
+                }
+            }
+
+            $sheetAssoc = $this->extractTableFromMatrix($matrix, $sf['name']);
+            foreach ($sheetAssoc as $item) {
+                $allRawAssoc[] = $item;
+            }
+        }
+
         $zip->close();
 
-        if ($sheetXml === false) {
-            return [];
-        }
+        return $this->normalizeRawRows($allRawAssoc);
+    }
 
-        $xml = @simplexml_load_string($sheetXml);
-        if (!$xml || !isset($xml->sheetData->row)) {
-            return [];
-        }
-
-        $matrix = [];
-        foreach ($xml->sheetData->row as $row) {
-            $rowCells = [];
-            foreach ($row->c as $c) {
-                $ref = (string) $c['r'];
-                $colLetters = preg_replace('/[0-9]/', '', $ref);
-                $colIndex = $this->columnIndexFromString($colLetters);
-
-                $type = (string) $c['t'];
-                $val = (string) $c->v;
-                if ($type === 's') {
-                    $val = $sharedStrings[(int) $val] ?? '';
-                } elseif ($type === 'inlineStr') {
-                    $val = (string) $c->is->t;
-                }
-                $rowCells[$colIndex] = trim($val);
-            }
-            if (!empty($rowCells)) {
-                $maxIdx = max(array_keys($rowCells));
-                $ordered = [];
-                for ($k = 0; $k <= $maxIdx; $k++) {
-                    $ordered[] = $rowCells[$k] ?? '';
-                }
-                $matrix[] = $ordered;
-            }
-        }
-
+    /**
+     * Mencari baris header tabel secara otomatis (meskipun ada kop/judul di baris 1-3)
+     */
+    private function extractTableFromMatrix(array $matrix, string $sheetName = ''): array
+    {
         if (count($matrix) < 2) {
             return [];
         }
 
-        $headers = array_map(fn($h) => strtolower(trim($h)), $matrix[0]);
-        $rawAssoc = [];
-        for ($i = 1; $i < count($matrix); $i++) {
-            $item = [];
-            foreach ($headers as $idx => $hName) {
-                if ($hName !== '') {
-                    $item[$hName] = $matrix[$i][$idx] ?? '';
+        $headerRowIdx = 0;
+        $headerKeywords = ['tanggal', 'tgl', 'date', 'keterangan', 'uraian', 'masuk', 'keluar', 'pemasukan', 'pengeluaran', 'nominal', 'jumlah', 'amount'];
+
+        for ($i = 0; $i < min(15, count($matrix)); $i++) {
+            $matches = 0;
+            foreach ($matrix[$i] as $cell) {
+                $cleanCell = strtolower(trim((string) $cell));
+                if (in_array($cleanCell, $headerKeywords)) {
+                    $matches++;
                 }
             }
-            $rawAssoc[] = $item;
+            if ($matches >= 2) {
+                $headerRowIdx = $i;
+                break;
+            }
         }
 
-        return $this->normalizeRawRows($rawAssoc);
+        $headers = array_map(fn($h) => strtolower(trim((string) $h)), $matrix[$headerRowIdx]);
+        $rawAssoc = [];
+
+        for ($r = $headerRowIdx + 1; $r < count($matrix); $r++) {
+            $item = ['_sheet' => $sheetName];
+            $hasContent = false;
+            foreach ($headers as $idx => $hName) {
+                if ($hName !== '') {
+                    $val = isset($matrix[$r][$idx]) ? trim((string) $matrix[$r][$idx]) : '';
+                    $item[$hName] = $val;
+                    if ($val !== '') {
+                        $hasContent = true;
+                    }
+                }
+            }
+            if ($hasContent) {
+                $rawAssoc[] = $item;
+            }
+        }
+
+        return $rawAssoc;
     }
 
     private function columnIndexFromString(string $letters): int
@@ -349,6 +430,8 @@ class FinancialUploadController extends Controller
     private function normalizeRawRows(array $rawRows): array
     {
         $normalized = [];
+        $lastValidDate = now()->toDateString();
+        $currentSheet = null;
 
         foreach ($rawRows as $raw) {
             if (!is_array($raw)) {
@@ -361,20 +444,42 @@ class FinancialUploadController extends Controller
                 $lower[$cleanKey] = is_scalar($v) ? trim((string) $v) : '';
             }
 
+            $sheetTag = $lower['sheet'] ?? ($lower['_sheet'] ?? '');
+            if ($sheetTag !== '' && $sheetTag !== $currentSheet) {
+                $currentSheet = $sheetTag;
+            }
+
+            // Abaikan baris rekapitulasi / kop / tanda tangan seperti Sub Total, GRAND TOTAL, BUKU KAS, BUKU BANK
+            $joinedRow = strtolower(implode(' ', array_values($lower)));
+            if (
+                str_contains($joinedRow, 'sub total') ||
+                str_contains($joinedRow, 'subtotal') ||
+                str_contains($joinedRow, 'grand total') ||
+                str_contains($joinedRow, 'buku kas') ||
+                str_contains($joinedRow, 'buku bank') ||
+                str_contains($joinedRow, 'mengetahui,') ||
+                str_contains($joinedRow, 'dibuat oleh')
+            ) {
+                continue;
+            }
+
             $dateRaw = $this->pickValue($lower, ['tanggal', 'date', 'transaction_date', 'tgl', 'tanggal_transaksi']);
             $typeRaw = strtolower($this->pickValue($lower, ['tipe', 'type', 'jenis', 'jenis_transaksi', 'arus']));
-            $catRaw = $this->pickValue($lower, ['kategori', 'category', 'pos', 'pos_kas', 'akun']);
+            $posRaw = $this->pickValue($lower, ['kategori', 'category', 'kode_nama_rekening_pos', 'pos', 'pos_kas', 'akun']);
+            $bidangRaw = $this->pickValue($lower, ['bidang', 'seksi', 'unit']);
+            $buktiRaw = $this->pickValue($lower, ['no_bukti', 'nobukti', 'bukti', 'kwitansi']);
             $descRaw = $this->pickValue($lower, ['keterangan', 'description', 'uraian', 'catatan', 'deskripsi']);
-            $amountRaw = $this->pickValue($lower, ['nominal', 'jumlah', 'amount', 'nilai', 'total', 'saldo']);
 
-            // Dukungan format buku kas dengan kolom terpisah Debit/Pemasukan & Kredit/Pengeluaran
-            $inRaw = $this->pickValue($lower, ['pemasukan', 'masuk', 'debit', 'kas_masuk']);
-            $outRaw = $this->pickValue($lower, ['pengeluaran', 'keluar', 'kredit', 'kas_keluar']);
+            // Kolom MASUK & KELUAR terpisah (format Buku Kas Gereja St. Martinus Selorejo)
+            $inRaw = $this->pickValue($lower, ['masuk', 'pemasukan', 'debit', 'kas_masuk']);
+            $outRaw = $this->pickValue($lower, ['keluar', 'pengeluaran', 'kredit', 'kas_keluar']);
+            // Jangan gunakan 'saldo' atau 'saldo_akhir' sebagai nominal transaksi!
+            $amountRaw = $this->pickValue($lower, ['nominal', 'jumlah', 'amount', 'nilai']);
 
-            $amount = $this->parseAmount($amountRaw);
+            $amount = 0.0;
             $type = 'pemasukan';
 
-            if ($amount <= 0 && ($inRaw !== '' || $outRaw !== '')) {
+            if ($inRaw !== '' || $outRaw !== '') {
                 $inVal = $this->parseAmount($inRaw);
                 $outVal = $this->parseAmount($outRaw);
                 if ($inVal > 0) {
@@ -384,8 +489,11 @@ class FinancialUploadController extends Controller
                     $type = 'pengeluaran';
                     $amount = $outVal;
                 }
-            } else {
-                if (in_array($typeRaw, ['pengeluaran', 'keluar', 'out', 'expense', 'kredit', 'debit_keluar', 'belanja'])) {
+            }
+
+            if ($amount <= 0 && $amountRaw !== '') {
+                $amount = $this->parseAmount($amountRaw);
+                if (in_array($typeRaw, ['pengeluaran', 'keluar', 'out', 'expense', 'kredit', 'belanja'])) {
                     $type = 'pengeluaran';
                 } elseif (in_array($typeRaw, ['pemasukan', 'masuk', 'in', 'income', 'debit'])) {
                     $type = 'pemasukan';
@@ -399,12 +507,34 @@ class FinancialUploadController extends Controller
                 continue;
             }
 
-            $parsedDate = $this->parseDate($dateRaw);
-            $categoryName = $catRaw !== '' ? $catRaw : ($type === 'pemasukan' ? 'Pemasukan Lainnya' : 'Pengeluaran Operasional');
-            $description = $descRaw !== '' ? $descRaw : ('Impor data keuangan - ' . $categoryName);
+            // Tanggal Carry-Forward: jika sel tanggal kosong (seperti baris Parkir di bawah Misa Kudus), warisi tanggal baris di atasnya!
+            if ($dateRaw !== '' && $dateRaw !== '`' && $dateRaw !== '-') {
+                $parsed = $this->tryParseDate($dateRaw);
+                if ($parsed !== null) {
+                    $lastValidDate = $parsed;
+                }
+            }
+            $finalDate = $lastValidDate;
+
+            // Pemetaan Kategori Cerdas dari Pos / Keterangan / Bidang
+            $categoryName = $this->inferCategory($posRaw, $descRaw, $bidangRaw, $type);
+
+            // Rangkai keterangan lengkap (sertakan No Bukti & Bidang bila tersedia)
+            $description = $descRaw !== '' ? $descRaw : ('Transaksi ' . $categoryName);
+            $metaParts = [];
+            if ($buktiRaw !== '') {
+                $metaParts[] = 'Bukti #' . $buktiRaw;
+            }
+            if ($bidangRaw !== '') {
+                $metaParts[] = 'Bidang: ' . $bidangRaw;
+            }
+            if (!empty($metaParts)) {
+                $description .= ' (' . implode(' • ', $metaParts) . ')';
+            }
 
             $normalized[] = [
-                'transaction_date' => $parsedDate,
+                'sheet' => $sheetTag,
+                'transaction_date' => $finalDate,
                 'type' => $type,
                 'category' => $categoryName,
                 'description' => mb_substr($description, 0, 250),
@@ -413,6 +543,53 @@ class FinancialUploadController extends Controller
         }
 
         return $normalized;
+    }
+
+    private function inferCategory(string $pos, string $desc, string $bidang, string $type): string
+    {
+        if ($pos !== '') {
+            return $pos;
+        }
+
+        $d = strtolower($desc);
+        $b = strtolower($bidang);
+
+        if ($type === 'pemasukan') {
+            if (str_contains($d, 'misa') || str_contains($d, 'ibada') || str_contains($d, 'kolekte') || str_contains($d, 'koin')) {
+                return 'Kolekte I (Mingguan)';
+            }
+            if (str_contains($d, 'parkir')) {
+                return 'Penerimaan Parkir Gereja';
+            }
+            if (str_contains($d, 'syukur') || str_contains($d, 'baptis') || str_contains($d, 'manten') || str_contains($d, 'intensi')) {
+                return 'Intensi Misa & Syukur';
+            }
+            return 'Donasi / Iuran Umat';
+        }
+
+        // Pengeluaran
+        if (str_contains($d, 'listrik') || str_contains($d, 'air') || str_contains($d, 'internet') || str_contains($d, 'wifi')) {
+            return 'Listrik, Air & Internet';
+        }
+        if (str_contains($d, 'lilin') || str_contains($d, 'hosti') || str_contains($d, 'misa') || str_contains($d, 'natal') || str_contains($d, 'paskah') || $b === 'liturgi') {
+            return 'Operasional Liturgi & Sakramen';
+        }
+        if (
+            str_contains($d, 'lampu') || str_contains($d, 'sound') || str_contains($d, 'mic') ||
+            str_contains($d, 'kebersihan') || str_contains($d, 'rumput') || str_contains($d, 'kebun') ||
+            str_contains($d, 'kran') || str_contains($d, 'bensin') || str_contains($d, 'busi') ||
+            in_array($b, ['sarpras', 'sapras', 'sarpas'])
+        ) {
+            return 'Pemeliharaan & Kebersihan';
+        }
+        if (str_contains($d, 'dss') || str_contains($d, 'bantuan') || str_contains($d, 'sumbangan') || str_contains($d, 'iuran')) {
+            return 'Sosial Karitatif & Setoran Stasi';
+        }
+        if ($bidang !== '') {
+            return 'Operasional ' . ucfirst($bidang);
+        }
+
+        return 'Pengeluaran Operasional Stasi';
     }
 
     private function pickValue(array $row, array $candidates): string
@@ -430,27 +607,22 @@ class FinancialUploadController extends Controller
         if ($val === '') {
             return 0;
         }
-        // Bersihkan Rp, spasi, karakter mata uang
         $clean = preg_replace('/[^0-9,.-]/', '', $val);
         if ($clean === '' || $clean === '-') {
             return 0;
         }
 
-        // Tangani format ribuan Indonesia (1.500.000 atau 1.500.000,00) vs Internasional (1,500,000.00)
         $lastComma = strrpos($clean, ',');
         $lastDot = strrpos($clean, '.');
 
         if ($lastComma !== false && $lastDot !== false) {
             if ($lastComma > $lastDot) {
-                // Format 1.250.000,50
                 $clean = str_replace('.', '', $clean);
                 $clean = str_replace(',', '.', $clean);
             } else {
-                // Format 1,250,000.50
                 $clean = str_replace(',', '', $clean);
             }
         } elseif ($lastDot !== false) {
-            // Cek apakah titik adalah pemisah ribuan (contoh 250.000 atau 1.500.000)
             $parts = explode('.', $clean);
             if (count($parts) > 2 || (count($parts) === 2 && strlen($parts[1]) === 3)) {
                 $clean = str_replace('.', '', $clean);
@@ -467,27 +639,34 @@ class FinancialUploadController extends Controller
         return (float) $clean;
     }
 
-    private function parseDate(string $val): string
+    private function tryParseDate(string $val): ?string
     {
-        if ($val === '') {
-            return now()->toDateString();
+        $val = trim($val);
+        if ($val === '' || $val === '`') {
+            return null;
         }
 
-        // Jika berupa serial date angka dari Excel (contoh: 45658)
-        if (is_numeric($val) && (int) $val > 25000 && (int) $val < 80000) {
-            $unix = ((int) $val - 25569) * 86400;
+        // Serial date angka dari Excel (contoh: 46025 -> 2026-01-03)
+        if (is_numeric($val) && (float) $val > 25000 && (float) $val < 80000) {
+            $unix = ((int) round((float) $val) - 25569) * 86400;
             return gmdate('Y-m-d', $unix);
         }
 
-        // Coba format dd/mm/yyyy atau dd-mm-yyyy
-        if (preg_match('#^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$#', $val, $m)) {
-            return sprintf('%04d-%02d-%02d', (int) $m[3], (int) $m[2], (int) $m[1]);
+        // Format dd/mm/yyyy atau dd-mm-yyyy
+        if (preg_match('#^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})$#', $val, $m)) {
+            $yr = (int) $m[3];
+            if ($yr < 100) {
+                $yr += 2000;
+            }
+            if ($m[2] <= 12) {
+                return sprintf('%04d-%02d-%02d', $yr, (int) $m[2], (int) $m[1]);
+            }
         }
 
         try {
             return Carbon::parse($val)->toDateString();
         } catch (\Throwable $e) {
-            return now()->toDateString();
+            return null;
         }
     }
 }
