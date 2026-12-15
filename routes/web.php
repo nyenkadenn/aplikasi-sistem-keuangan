@@ -4,10 +4,33 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BudgetController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\FinancialUploadController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
+
+// Route aset logo & favicon agar tetap tampil di Vercel Serverless maupun Localhost
+Route::get('/images/logo-st-martinus.png', function () {
+    $path = public_path('images/logo-st-martinus.png');
+    abort_unless(file_exists($path), 404);
+    return response()->file($path, [
+        'Content-Type' => 'image/png',
+        'Cache-Control' => 'public, max-age=86400',
+    ]);
+})->name('app.logo');
+
+Route::get('/favicon.png', function () {
+    $path = public_path('favicon.png');
+    abort_unless(file_exists($path), 404);
+    return response()->file($path, [
+        'Content-Type' => 'image/png',
+        'Cache-Control' => 'public, max-age=86400',
+    ]);
+})->name('app.favicon');
+
+Route::get('/favicon.ico', fn() => redirect()->route('app.favicon'));
 
 Route::get('/', fn() => redirect()->route('login'));
 
@@ -19,19 +42,30 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/laporan', [ReportController::class, 'index'])->name('reports.index');
     Route::get('/laporan/cetak', [ReportController::class, 'print'])->name('reports.print');
+    Route::get('/laporan/export-csv', [ReportController::class, 'exportCsv'])->name('reports.csv');
+
+    // Fitur Profile / Mengelola Pengaturan (Sesuai Mockup #8 & Use Case)
+    Route::get('/profile', [ProfileController::class, 'index'])->name('profile.index');
+    Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
 
     Route::middleware(['role:admin,bendahara'])->group(function () {
-        Route::get('/transaksi/detail/{transaction}', [TransactionController::class, 'show'])->name('transactions.show');
-        Route::get('/lampiran/{attachment}/download', [TransactionController::class, 'download'])->name('transactions.file.download');
-
         Route::get('/transaksi/{type}', [TransactionController::class, 'index'])->name('transactions.index');
         Route::post('/transaksi/{type}', [TransactionController::class, 'store'])->name('transactions.store');
+        Route::put('/transaksi/item/{transaction}', [TransactionController::class, 'update'])->name('transactions.update');
         Route::delete('/transaksi/{transaction}', [TransactionController::class, 'destroy'])->name('transactions.destroy');
+
+        // Fitur Upload & Baca File Keuangan di Navbar
+        Route::get('/upload-keuangan', [FinancialUploadController::class, 'index'])->name('uploads.index');
+        Route::get('/upload-keuangan/template', [FinancialUploadController::class, 'downloadTemplate'])->name('uploads.template');
+        Route::post('/upload-keuangan', [FinancialUploadController::class, 'store'])->name('uploads.store');
+        Route::post('/upload-keuangan/{upload}/impor', [FinancialUploadController::class, 'importToTransactions'])->name('uploads.import');
+        Route::delete('/upload-keuangan/{upload}', [FinancialUploadController::class, 'destroy'])->name('uploads.destroy');
     });
 
     Route::middleware(['role:admin'])->group(function () {
-        Route::resource('kategori', CategoryController::class);
-        Route::resource('anggaran', BudgetController::class);
-        Route::resource('pengguna', UserController::class);
+        Route::resource('kategori', CategoryController::class)->except(['create', 'show', 'edit']);
+        Route::resource('anggaran', BudgetController::class)->except(['create', 'show', 'edit']);
+        Route::resource('pengguna', UserController::class)->except(['create', 'show', 'edit']);
     });
 });

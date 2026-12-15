@@ -3,44 +3,55 @@
 namespace App\Http\Controllers;
 
 use App\Models\Transaction;
-use App\Models\Budget;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
 
 class DashboardController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $currentMonth = now()->month;
-        $currentYear = now()->year;
+        $period = $request->input('period', 'bulanan'); // mingguan | bulanan | tahunan
 
         $totalPemasukan = Transaction::where('type', 'pemasukan')->sum('amount');
         $totalPengeluaran = Transaction::where('type', 'pengeluaran')->sum('amount');
         $saldoKas = $totalPemasukan - $totalPengeluaran;
 
-        $pemasukanBulanIni = Transaction::where('type', 'pemasukan')
-            ->whereMonth('transaction_date', $currentMonth)
-            ->whereYear('transaction_date', $currentYear)
-            ->sum('amount');
+        $labels = [];
+        $incomeSeries = [];
+        $expenseSeries = [];
 
-        $pengeluaranBulanIni = Transaction::where('type', 'pengeluaran')
-            ->whereMonth('transaction_date', $currentMonth)
-            ->whereYear('transaction_date', $currentYear)
-            ->sum('amount');
-
-        $totalAnggaranTahunIni = Budget::where('year', $currentYear)->sum('allocated_amount');
-
-        $recentTransactions = Transaction::with(['category', 'user'])
-            ->latest('transaction_date')
-            ->take(7)
-            ->get();
+        if ($period === 'mingguan') {
+            for ($i = 6; $i >= 0; $i--) {
+                $d = Carbon::today()->subDays($i);
+                $labels[] = $d->translatedFormat('d M');
+                $incomeSeries[] = (float) Transaction::where('type', 'pemasukan')->whereDate('transaction_date', $d)->sum('amount');
+                $expenseSeries[] = (float) Transaction::where('type', 'pengeluaran')->whereDate('transaction_date', $d)->sum('amount');
+            }
+        } elseif ($period === 'tahunan') {
+            $currentYear = now()->year;
+            for ($y = $currentYear - 4; $y <= $currentYear; $y++) {
+                $labels[] = (string) $y;
+                $incomeSeries[] = (float) Transaction::where('type', 'pemasukan')->whereYear('transaction_date', $y)->sum('amount');
+                $expenseSeries[] = (float) Transaction::where('type', 'pengeluaran')->whereYear('transaction_date', $y)->sum('amount');
+            }
+        } else {
+            $year = now()->year;
+            $months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            for ($m = 1; $m <= 12; $m++) {
+                $labels[] = $months[$m - 1];
+                $incomeSeries[] = (float) Transaction::where('type', 'pemasukan')->whereYear('transaction_date', $year)->whereMonth('transaction_date', $m)->sum('amount');
+                $expenseSeries[] = (float) Transaction::where('type', 'pengeluaran')->whereYear('transaction_date', $year)->whereMonth('transaction_date', $m)->sum('amount');
+            }
+        }
 
         return view('dashboard.index', compact(
             'totalPemasukan',
             'totalPengeluaran',
             'saldoKas',
-            'pemasukanBulanIni',
-            'pengeluaranBulanIni',
-            'totalAnggaranTahunIni',
-            'recentTransactions'
+            'period',
+            'labels',
+            'incomeSeries',
+            'expenseSeries'
         ));
     }
 }

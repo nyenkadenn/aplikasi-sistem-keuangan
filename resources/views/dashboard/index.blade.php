@@ -1,85 +1,135 @@
 @extends('layouts.app')
 
-@section('page_title', 'Dashboard Ringkasan Keuangan')
+@php
+    $roleTitle = auth()->user()->role === 'admin' ? 'Admin' : (auth()->user()->role === 'bendahara' ? 'Bendahara' : 'Ketua Stasi');
+@endphp
+
+@section('page_title', 'Dashboard')
+@section('page_subtitle', 'Selamat Datang, ' . $roleTitle)
 
 @section('content')
-<div class="space-y-6">
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
-            <div>
-                <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Kas Masuk</span>
-                <h3 class="text-xl sm:text-2xl font-extrabold text-emerald-600 mt-1">Rp {{ number_format($totalPemasukan, 0, ',', '.') }}</h3>
-                <span class="text-xs text-slate-500 mt-1 block">Bulan ini: Rp {{ number_format($pemasukanBulanIni, 0, ',', '.') }}</span>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+<div class="bg-[#E6EFF3] rounded-2xl p-6 sm:p-8 shadow-sm border border-[#D4DEE2] space-y-8">
+    <!-- 2 Kartu Utama Identik Mockup: Pemasukan (#D8F2E4) & Pengeluaran (#FFDADF) -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-10 max-w-4xl mx-auto">
+        <!-- Kartu Pemasukan -->
+        <div class="rounded-2xl overflow-hidden shadow-sm border border-[#CBE5D8] bg-white">
+            <div class="px-5 py-3 bg-white flex items-center justify-between border-b border-slate-100">
+                <div class="flex items-center space-x-2.5">
+                    <i class="fa-solid fa-arrow-up text-emerald-600 text-sm"></i>
+                    <span class="font-bold text-sm text-[#293744]">Pemasukan</span>
+                </div>
+                <span class="text-[11px] font-semibold text-[#606B76]">Kas Masuk</span>
             </div>
-            <div class="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-xl">
-                <i class="fa-solid fa-arrow-trend-up"></i>
+            <div class="px-6 py-6 bg-[#D8F2E4] flex items-center justify-between">
+                <span class="text-xl sm:text-2xl font-extrabold text-[#293744]">
+                    Rp {{ number_format($totalPemasukan, 0, ',', '.') }}
+                </span>
+                <i class="fa-solid fa-coins text-2xl text-emerald-700/40"></i>
             </div>
         </div>
 
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
-            <div>
-                <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Kas Keluar</span>
-                <h3 class="text-xl sm:text-2xl font-extrabold text-rose-600 mt-1">Rp {{ number_format($totalPengeluaran, 0, ',', '.') }}</h3>
-                <span class="text-xs text-slate-500 mt-1 block">Bulan ini: Rp {{ number_format($pengeluaranBulanIni, 0, ',', '.') }}</span>
+        <!-- Kartu Pengeluaran -->
+        <div class="rounded-2xl overflow-hidden shadow-sm border border-[#F3C5CC] bg-white">
+            <div class="px-5 py-3 bg-[#FD6176] text-white flex items-center justify-between">
+                <div class="flex items-center space-x-2.5">
+                    <i class="fa-solid fa-arrow-down text-white text-sm"></i>
+                    <span class="font-bold text-sm">Pengeluaran</span>
+                </div>
+                <span class="text-[11px] font-semibold text-white/90">Kas Keluar</span>
             </div>
-            <div class="w-12 h-12 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center text-xl">
-                <i class="fa-solid fa-arrow-trend-down"></i>
-            </div>
-        </div>
-
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
-            <div>
-                <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Saldo Bersih Saat Ini</span>
-                <h3 class="text-xl sm:text-2xl font-extrabold text-blue-700 mt-1">Rp {{ number_format($saldoKas, 0, ',', '.') }}</h3>
-                <span class="text-xs text-slate-500 mt-1 block">Alokasi Anggaran: Rp {{ number_format($totalAnggaranTahunIni, 0, ',', '.') }}</span>
-            </div>
-            <div class="w-12 h-12 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center text-xl">
-                <i class="fa-solid fa-vault"></i>
+            <div class="px-6 py-6 bg-[#FFDADF] flex items-center justify-between">
+                <span class="text-xl sm:text-2xl font-extrabold text-[#293744]">
+                    Rp {{ number_format($totalPengeluaran, 0, ',', '.') }}
+                </span>
+                <i class="fa-solid fa-hand-holding-dollar text-2xl text-[#FD4760]/40"></i>
             </div>
         </div>
     </div>
 
-    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-            <h4 class="font-bold text-slate-800 text-sm">Aktivitas Transaksi Kas Terbaru</h4>
-            <a href="{{ route('reports.index') }}" class="text-xs text-blue-600 hover:underline font-semibold">Lihat Semua Laporan</a>
+    <!-- Grafik Gelombang Area (Smooth Wave Chart) Identik Mockup -->
+    <div class="bg-white/70 rounded-2xl p-4 sm:p-6 border border-[#D4DEE2]">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div class="text-xs font-bold text-[#4E5A64]">
+                Grafik Arus Kas ({{ ucfirst($period) }})
+            </div>
+            <div class="text-xs font-bold text-[#293744] bg-white px-3 py-1 rounded-lg border border-[#D8DCDF]">
+                Saldo Bersih: Rp {{ number_format($saldoKas, 0, ',', '.') }}
+            </div>
         </div>
-        <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs text-slate-600">
-                <thead class="bg-slate-50 text-slate-500 uppercase tracking-wider border-b border-slate-200">
-                    <tr>
-                        <th class="px-5 py-3">Tanggal</th>
-                        <th class="px-5 py-3">Tipe</th>
-                        <th class="px-5 py-3">Kategori</th>
-                        <th class="px-5 py-3">Keterangan</th>
-                        <th class="px-5 py-3 text-right">Nominal</th>
-                        <th class="px-5 py-3">Petugas</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                    @forelse($recentTransactions as $item)
-                    <tr class="hover:bg-slate-50">
-                        <td class="px-5 py-3.5 whitespace-nowrap">{{ \Carbon\Carbon::parse($item->transaction_date)->format('d M Y') }}</td>
-                        <td class="px-5 py-3.5 whitespace-nowrap">
-                            <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase {{ $item->type === 'pemasukan' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700' }}">
-                                {{ $item->type }}
-                            </span>
-                        </td>
-                        <td class="px-5 py-3.5 font-medium text-slate-800">{{ $item->category->name }}</td>
-                        <td class="px-5 py-3.5 text-slate-500">{{ $item->description }}</td>
-                        <td class="px-5 py-3.5 text-right font-bold whitespace-nowrap {{ $item->type === 'pemasukan' ? 'text-emerald-600' : 'text-rose-600' }}">
-                            {{ $item->type === 'pemasukan' ? '+' : '-' }} Rp {{ number_format($item->amount, 0, ',', '.') }}
-                        </td>
-                        <td class="px-5 py-3.5 text-slate-500">{{ $item->user->name }}</td>
-                    </tr>
-                    @empty
-                    <tr>
-                        <td colspan="6" class="px-5 py-8 text-center text-slate-400">Belum ada catatan transaksi kas.</td>
-                    </tr>
-                    @endforelse
-                </tbody>
-            </table>
+
+        <div class="h-64 sm:h-72">
+            <canvas id="kasWaveChart"></canvas>
+        </div>
+
+        <!-- Tab Periode Identik Mockup: Mingguan | Bulanan | Tahunan -->
+        <div class="mt-5 flex items-center justify-around max-w-xl mx-auto text-xs sm:text-sm font-bold">
+            <a href="{{ route('dashboard', ['period' => 'mingguan']) }}"
+                class="px-5 py-1.5 rounded-full transition {{ $period === 'mingguan' ? 'bg-[#D4DEE2] text-[#293744] shadow-inner' : 'text-[#606B76] hover:bg-white/80' }}">
+                Mingguan
+            </a>
+            <a href="{{ route('dashboard', ['period' => 'bulanan']) }}"
+                class="px-5 py-1.5 rounded-full transition {{ $period === 'bulanan' ? 'bg-[#D4DEE2] text-[#293744] shadow-inner' : 'text-[#606B76] hover:bg-white/80' }}">
+                Bulanan
+            </a>
+            <a href="{{ route('dashboard', ['period' => 'tahunan']) }}"
+                class="px-5 py-1.5 rounded-full transition {{ $period === 'tahunan' ? 'bg-[#D4DEE2] text-[#293744] shadow-inner' : 'text-[#606B76] hover:bg-white/80' }}">
+                Tahunan
+            </a>
         </div>
     </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const ctx = document.getElementById('kasWaveChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: @json($labels),
+            datasets: [
+                {
+                    label: 'Pemasukan',
+                    data: @json($incomeSeries),
+                    borderColor: '#2EAD7B',
+                    backgroundColor: 'rgba(182, 232, 207, 0.6)',
+                    borderWidth: 2.5,
+                    fill: true,
+                    tension: 0.45,
+                    pointRadius: 3
+                },
+                {
+                    label: 'Pengeluaran',
+                    data: @json($expenseSeries),
+                    borderColor: '#FD4760',
+                    backgroundColor: 'rgba(253, 97, 118, 0.35)',
+                    borderWidth: 2.5,
+                    fill: true,
+                    tension: 0.45,
+                    pointRadius: 3
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'top', labels: { boxWidth: 14, font: { size: 11, weight: 'bold' } } }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    grid: { color: 'rgba(41, 55, 68, 0.06)' },
+                    ticks: { font: { size: 11 } }
+                },
+                x: {
+                    grid: { display: false },
+                    ticks: { font: { size: 11, weight: '600' } }
+                }
+            }
+        }
+    });
+});
+</script>
 @endsection

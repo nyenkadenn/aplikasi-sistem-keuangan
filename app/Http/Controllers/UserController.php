@@ -26,13 +26,38 @@ class UserController extends Controller
 
         User::create([
             'name' => $request->name,
-            'username' => $request->username,
+            'username' => strtolower(trim($request->username)),
             'email' => $request->email,
             'password' => Hash::make($request->password),
             'role' => $request->role,
         ]);
 
         return back()->with('success', 'Pengguna baru berhasil didaftarkan.');
+    }
+
+    public function update(Request $request, User $pengguna)
+    {
+        $request->validate([
+            'name' => 'required|string|max:100',
+            'username' => 'required|string|max:50|unique:users,username,' . $pengguna->id,
+            'email' => 'required|email|unique:users,email,' . $pengguna->id,
+            'role' => 'required|in:admin,bendahara,ketua_stasi',
+            'password' => 'nullable|string|min:6',
+        ]);
+
+        $data = [
+            'name' => $request->name,
+            'username' => strtolower(trim($request->username)),
+            'email' => $request->email,
+            'role' => $request->role,
+        ];
+
+        if ($request->filled('password')) {
+            $data['password'] = Hash::make($request->password);
+        }
+
+        $pengguna->update($data);
+        return back()->with('success', 'Data pengguna berhasil diperbarui.');
     }
 
     public function destroy(User $pengguna)

@@ -2,78 +2,101 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\StoreTransactionRequest;
 use App\Models\Category;
 use App\Models\Transaction;
-use App\Models\TransactionAttachment;
-use App\Services\FinancialFileService;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
 class TransactionController extends Controller
 {
-    public function __construct(private FinancialFileService $files)
+    public function index(Request $request, $type)
     {
-    }
+        abort_unless(in_array($type, ['pemasukan', 'pengeluaran']), 404);
 
-    public function index(string $type)
-    {
-        abort_unless(in_array($type, ['pemasukan', 'pengeluaran'], true), 404);
+        $query = Transaction::with('category', 'user')->where('type', $type);
 
-        $transactions = Transaction::with(['category', 'user', 'attachments'])
-            ->where('type', $type)
-            ->orderByDesc('transaction_date')
-            ->orderByDesc('id')
-            ->paginate(15);
-
-        $categories = Category::where('type', $type)->orderBy('name')->get();
-
-        return view('transactions.index', compact('transactions', 'categories', 'type'));
-    }
-
-    public function store(StoreTransactionRequest $request, string $type)
-    {
-        abort_unless(in_array($type, ['pemasukan', 'pengeluaran'], true), 404);
-
-        $data = $request->validated();
-        unset($data['attachments']);
-
-        $data['user_id'] = Auth::id();
-        $data['type']    = $type;
-
-        $transaction = Transaction::create($data);
-
-        if ($request->hasFile('attachments')) {
-            $this->files->attachMany($transaction, $request->file('attachments'), Auth::id());
+        if ($request->filled('start_date') && $request->filled('end_date')) {
+            $query->whereBetween('transaction_date', [$request->start_date, $request->end_date]);
         }
 
-        return redirect()
-            ->route('transactions.index', $type)
-            ->with('success', ucfirst($type) . ' berhasil disimpan' . ($request->hasFile('attachments') ? ' beserta lampiran.' : '.'));
+        if ($request->filled('category_id')) {
+            $query->where('category_id', $request->category_id);
+        }
+
+        if ($request->filled('q')) {
+            $q = '%' . $request->q . '%';
+            $query->where('description', 'like', $q);
+        }
+
+        $totalNominal = (clone $query)->sum('amount');
+        $transactions = $query->latest('transaction_date')->paginate(10);
+        $categories = Category::where('type', $type)->orderBy('name')->get();
+
+        return view('transactions.index', compact('transactions', 'categories', 'type', 'totalNominal'));
     }
 
-    public function show(Transaction $transaction)
+    public function store(Request $request, $type)
     {
-        $transaction->load(['category', 'user', 'attachments.uploader']);
+        abort_unless(in_array($type, ['pemasukan', 'pengeluaran']), 404);
 
-        return view('transactions.show', compact('transaction'));
+        $request->validate([
+            'category_id' => 'required|exists:categories,id',
+            'amount' => 'required|numeric|min:100',
+            'transaction_date' => 'required|date',
+            'description' => 'required|string|max:255',
+            'proof_file' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048'
+        ]);
+
+        $filePath = null;
+        if ($request->hasFile('proof_file')) {
+            try {
+                $filePath = $request->file('proof_file')->store('proofs', 'public');
+            } catch (\Throwable $e) {
+                $filePath = $request->file('proof_file')->getClientOriginalName();
+            }
+        }
+
+        Transaction::create([
+            'user_id' => auth()->id(),
+            'category_id' => $request->category_id,
+            'type' => $type,
+            'amount' => $request->amount,
+            'transaction_date' => $request->transaction_date,
+            'description' => $request->description,
+            'proof_file' => $filePath
+        ]);
+
+        return back()->with('success', 'Data ' . ucfirst($type) . ' berhasil dicatat.');
     }
 
-    public function download(TransactionAttachment $attachment)
+    public function update(Request $request, Transaction $transaction)
     {
-        $disk = Storage::disk(FinancialFileService::DISK);
+        $request->validate([
+            'category_id' => 'required|exists:categories,id',
+            'amount' => 'required|numeric|min:100',
+            'transaction_date' => 'required|date',
+            'description' => 'required|string|max:255',
+        ]);
 
-        abort_unless($disk->exists($attachment->storage_path), 404);
+        $transaction->update([
+            'category_id' => $request->category_id,
+            'amount' => $request->amount,
+            'transaction_date' => $request->transaction_date,
+            'description' => $request->description,
+        ]);
 
-        return $disk->download($attachment->storage_path, $attachment->original_name);
+        return back()->with('success', 'Data transaksi berhasil diperbarui.');
     }
 
     public function destroy(Transaction $transaction)
     {
-        foreach ($transaction->attachments as $attachment) {
-            $this->files->delete($attachment);
+        if ($transaction->proof_file) {
+            try {
+                Storage::disk('public')->delete($transaction->proof_file);
+            } catch (\Throwable $e) {
+                // Abaikan pada lingkungan ephemeral serverless
+            }
         }
-
         $transaction->delete();
 
         return back()->with('success', 'Transaksi berhasil dihapus.');

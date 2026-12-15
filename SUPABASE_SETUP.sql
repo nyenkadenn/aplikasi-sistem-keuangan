@@ -66,3 +66,19 @@ INSERT INTO categories (name, type, description) VALUES
 ('Listrik, Air & Internet', 'pengeluaran', 'Tagihan utilitas bulanan stasi'),
 ('Pemeliharaan & Kebersihan', 'pengeluaran', 'Alat kebersihan, perbaikan sound system'),
 ('Sosial Karitatif Umat', 'pengeluaran', 'Bantuan umat prasejahtera dan duka cita');
+
+
+-- 7. Tabel Financial Uploads (Fitur Upload & Baca File Keuangan)
+CREATE TABLE IF NOT EXISTS financial_uploads (
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    file_name VARCHAR(255) NOT NULL,
+    file_type VARCHAR(30) NOT NULL DEFAULT 'CSV',
+    total_rows INTEGER NOT NULL DEFAULT 0,
+    total_pemasukan NUMERIC(15, 2) NOT NULL DEFAULT 0,
+    total_pengeluaran NUMERIC(15, 2) NOT NULL DEFAULT 0,
+    rows_json TEXT NULL,
+    imported_to_transactions BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP
+);
