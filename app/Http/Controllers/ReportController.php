@@ -21,8 +21,8 @@ class ReportController extends Controller
             return [now()->startOfYear()->toDateString(), now()->endOfYear()->toDateString()];
         }
 
-        $startDate = $request->input('start_date', now()->startOfMonth()->toDateString());
-        $endDate = $request->input('end_date', now()->endOfMonth()->toDateString());
+        $startDate = $request->input('start_date', now()->startOfYear()->toDateString());
+        $endDate = $request->input('end_date', now()->endOfYear()->toDateString());
         return [$startDate, $endDate];
     }
 

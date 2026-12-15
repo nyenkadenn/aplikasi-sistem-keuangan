@@ -59,6 +59,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/upload-keuangan', [FinancialUploadController::class, 'index'])->name('uploads.index');
         Route::get('/upload-keuangan/template', [FinancialUploadController::class, 'downloadTemplate'])->name('uploads.template');
         Route::post('/upload-keuangan', [FinancialUploadController::class, 'store'])->name('uploads.store');
+        Route::post('/upload-keuangan/chunk', [FinancialUploadController::class, 'storeChunk'])->name('uploads.chunk');
         Route::post('/upload-keuangan/{upload}/impor', [FinancialUploadController::class, 'importToTransactions'])->name('uploads.import');
         Route::delete('/upload-keuangan/{upload}', [FinancialUploadController::class, 'destroy'])->name('uploads.destroy');
     });

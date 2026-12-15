@@ -7,6 +7,25 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
 <div class="space-y-6">
+    @if(!empty($dbError))
+    <div class="bg-[#FFDADF] border border-[#FD6176] text-rose-900 px-4 py-3 rounded-xl text-xs sm:text-sm font-semibold">
+        <i class="fa-solid fa-database mr-2"></i> {{ $dbError }}
+    </div>
+    @endif
+
+    @if(request('ok'))
+    <div class="bg-[#D8F2E4] border border-emerald-400 text-emerald-950 px-4 py-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-between">
+        <span>
+            <i class="fa-solid fa-circle-check mr-2 text-emerald-700"></i>
+            File keuangan berhasil diproses dan disimpan ke database! Rincian transaksi telah tampil di tabel bawah.
+        </span>
+        <button onclick="this.parentElement.remove()" class="font-bold text-lg leading-none">&times;</button>
+    </div>
+    @endif
+
+    <!-- Kotak Status / Error AJAX Langsung di Layar -->
+    <div id="ajaxErrorBox" class="hidden bg-[#FFDADF] border border-[#FD6176] text-rose-900 px-4 py-3 rounded-xl text-xs sm:text-sm font-semibold"></div>
+
     <!-- Bagian Atas: Form Upload + Riwayat File -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <!-- Form Upload File Keuangan -->
@@ -52,9 +71,20 @@
                     <p id="instantSheetInfo" class="text-[11px] text-emerald-800 mt-0.5">Data siap diunggah dan ditampilkan ke sistem.</p>
                 </div>
 
+                <!-- Progress Bar Pengiriman Bertahap -->
+                <div id="uploadProgressWrap" class="hidden space-y-1.5 bg-[#E6EFF3] p-3 rounded-lg border border-[#C4CFDA]">
+                    <div class="flex justify-between text-[11px] font-bold text-[#293744]">
+                        <span id="uploadProgressText">Mengirim data ke database...</span>
+                        <span id="uploadProgressPct">0%</span>
+                    </div>
+                    <div class="w-full bg-white rounded-full h-2 overflow-hidden">
+                        <div id="uploadProgressBar" class="bg-emerald-600 h-2 transition-all duration-200" style="width: 0%"></div>
+                    </div>
+                </div>
+
                 <div>
                     <label class="block font-bold text-[#293744] mb-1.5">Mode Pembacaan Data</label>
-                    <select name="import_mode" class="w-full px-3 py-2.5 border border-[#C4CFDA] rounded-lg focus:outline-none bg-white">
+                    <select name="import_mode" id="importModeSelect" class="w-full px-3 py-2.5 border border-[#C4CFDA] rounded-lg focus:outline-none bg-white">
                         <option value="import_now">Baca File & Langsung Masukkan ke Kas Utama / Laporan</option>
                         <option value="preview_only">Baca & Tampilkan Saja (Tinjau Dulu Sebelum Masuk Kas)</option>
                     </select>
@@ -189,7 +219,7 @@
                 </form>
                 @else
                 <a href="{{ route('reports.index') }}" class="px-3.5 py-2 bg-[#D8F2E4] border border-emerald-300 text-emerald-900 text-xs font-bold rounded-lg flex items-center hover:opacity-90">
-                    <i class="fa-solid fa-circle-check mr-1.5"></i> Sudah Masuk ke Laporan Kas
+                    <i class="fa-solid fa-circle-check mr-1.5"></i> Lihat di Menu Laporan Kas &rarr;
                 </a>
                 @endif
             </div>
@@ -273,21 +303,35 @@ document.addEventListener('DOMContentLoaded', function () {
     const uploadForm = document.getElementById('uploadFinancialForm');
     const fileInput = document.getElementById('financialFileInput');
     const fileLabel = document.getElementById('selectedFileLabel');
-    const payloadB64Input = document.getElementById('payloadB64Input');
     const fileNameClient = document.getElementById('fileNameClientInput');
     const previewBadge = document.getElementById('instantPreviewBadge');
     const rowCountSpan = document.getElementById('instantRowCount');
     const sheetInfoP = document.getElementById('instantSheetInfo');
     const sheetSelectorWrap = document.getElementById('sheetSelectorWrap');
     const sheetSelector = document.getElementById('sheetSelector');
+    const importModeSelect = document.getElementById('importModeSelect');
     const submitBtn = document.getElementById('submitUploadBtn');
+    const ajaxErrorBox = document.getElementById('ajaxErrorBox');
+    const progressWrap = document.getElementById('uploadProgressWrap');
+    const progressBar = document.getElementById('uploadProgressBar');
+    const progressPct = document.getElementById('uploadProgressPct');
+    const progressText = document.getElementById('uploadProgressText');
+
+    const CHUNK_URL = "{{ route('uploads.chunk') }}";
+    const CSRF_TOKEN = "{{ csrf_token() }}";
 
     let parsedBySheet = {};
+    let activeCombinedRows = [];
     let currentFileBaseName = '';
 
     const HEADER_KEYWORDS = ['tanggal', 'tgl', 'date', 'keterangan', 'uraian', 'masuk', 'keluar', 'pemasukan', 'pengeluaran', 'nominal', 'jumlah', 'amount'];
 
-    // Encode UTF-8 string ke Base64 murni (menghindari blokir Vercel Edge Firewall / WAF 403 Forbidden)
+    function showError(msg) {
+        ajaxErrorBox.innerHTML = '<i class="fa-solid fa-circle-xmark mr-2"></i>' + msg;
+        ajaxErrorBox.classList.remove('hidden');
+        ajaxErrorBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
     function toBase64Utf8(str) {
         const bytes = new TextEncoder().encode(str);
         let binString = '';
@@ -363,15 +407,16 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
 
-        payloadB64Input.value = combined.length > 0 ? toBase64Utf8(JSON.stringify(combined)) : '';
+        activeCombinedRows = combined;
         fileNameClient.value = selected === '__ALL__'
             ? currentFileBaseName
             : (currentFileBaseName + ' [Sheet ' + selected + ']');
 
         if (combined.length > 0) {
-            rowCountSpan.textContent = combined.length + ' baris kandidat terbaca dari ' + activeSheetNames.length + ' sheet (' + activeSheetNames.join(', ') + ')';
-            sheetInfoP.textContent = 'Baris judul, saldo awal, dan Sub Total otomatis disaring secara akurat oleh sistem.';
+            rowCountSpan.textContent = combined.length + ' baris terdeteksi dari ' + activeSheetNames.length + ' sheet (' + activeSheetNames.join(', ') + ')';
+            sheetInfoP.textContent = 'Siap dikirim bertahap ke database (bebas blokir firewall & anti gagal simpan).';
             previewBadge.classList.remove('hidden');
+            ajaxErrorBox.classList.add('hidden');
         } else {
             previewBadge.classList.add('hidden');
         }
@@ -386,6 +431,29 @@ document.addEventListener('DOMContentLoaded', function () {
             fileLabel.textContent = file.name;
             fileNameClient.value = file.name;
             parsedBySheet = {};
+            activeCombinedRows = [];
+
+            const ext = (file.name.split('.').pop() || '').toLowerCase();
+
+            // Jika file JSON, baca langsung teksnya
+            if (ext === 'json') {
+                const reader = new FileReader();
+                reader.onload = function (evt) {
+                    try {
+                        const arr = JSON.parse(evt.target.result);
+                        if (Array.isArray(arr)) {
+                            parsedBySheet = { 'JSON': arr };
+                            sheetSelectorWrap.classList.add('hidden');
+                            sheetSelector.innerHTML = '<option value="__ALL__">Semua Data</option>';
+                            rebuildPayload();
+                        }
+                    } catch (err) {
+                        console.warn('JSON parse fallback:', err);
+                    }
+                };
+                reader.readAsText(file);
+                return;
+            }
 
             if (typeof XLSX !== 'undefined') {
                 const reader = new FileReader();
@@ -425,24 +493,83 @@ document.addEventListener('DOMContentLoaded', function () {
         sheetSelector.addEventListener('change', rebuildPayload);
     }
 
-    // Saat disubmit: jika payload_b64 sudah terisi dari SheetJS, kosongkan input file biner & ubah enctype
-    // menjadi form biasa (application/x-www-form-urlencoded) agar tidak diblokir 403 Forbidden oleh Vercel WAF!
+    // Kirim bertahap per 35 baris via AJAX JSON kecil (~3 KB/request) agar 100% masuk ke database & bebas blokir Vercel!
     if (uploadForm) {
-        uploadForm.addEventListener('submit', function (e) {
-            if (!payloadB64Input.value && (!fileInput.files || fileInput.files.length === 0)) {
-                e.preventDefault();
-                alert('Silakan pilih file keuangan (.xlsx, .xls, .csv, atau .json) terlebih dahulu.');
-                return;
+        uploadForm.addEventListener('submit', async function (e) {
+            if (activeCombinedRows.length === 0) {
+                if (!fileInput.files || fileInput.files.length === 0) {
+                    e.preventDefault();
+                    showError('Silakan pilih file keuangan (.xlsx, .xls, .csv, atau .json) terlebih dahulu.');
+                }
+                return; // fallback ke submit form server-side biasa bila SheetJS tidak aktif
             }
 
-            if (payloadB64Input.value) {
-                fileInput.removeAttribute('name');
-                fileInput.value = '';
-                uploadForm.removeAttribute('enctype');
-            }
-
+            e.preventDefault();
+            ajaxErrorBox.classList.add('hidden');
             submitBtn.disabled = true;
-            submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> Memproses Data...';
+            submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> Menyimpan ke Database...';
+            progressWrap.classList.remove('hidden');
+
+            const CHUNK_SIZE = 35;
+            const totalChunks = Math.ceil(activeCombinedRows.length / CHUNK_SIZE);
+            let uploadId = null;
+            let carryDate = null;
+            let redirectUrl = null;
+
+            try {
+                for (let idx = 0; idx < totalChunks; idx++) {
+                    const slice = activeCombinedRows.slice(idx * CHUNK_SIZE, (idx + 1) * CHUNK_SIZE);
+                    const isLast = (idx === totalChunks - 1);
+                    const pct = Math.round(((idx + 1) / totalChunks) * 100);
+
+                    progressText.textContent = `Menyimpan paket ${idx + 1} dari ${totalChunks}...`;
+                    progressPct.textContent = pct + '%';
+                    progressBar.style.width = pct + '%';
+
+                    const bodyParams = new URLSearchParams();
+                    bodyParams.append('_token', CSRF_TOKEN);
+                    if (uploadId) bodyParams.append('upload_id', uploadId);
+                    if (carryDate) bodyParams.append('carry_date', carryDate);
+                    bodyParams.append('file_name', fileNameClient.value || currentFileBaseName || 'Laporan Keuangan.xlsx');
+                    bodyParams.append('import_mode', importModeSelect.value);
+                    bodyParams.append('is_last', isLast ? '1' : '0');
+                    bodyParams.append('chunk_b64', toBase64Utf8(JSON.stringify(slice)));
+
+                    const resp = await fetch(CHUNK_URL, {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                            'X-CSRF-TOKEN': CSRF_TOKEN
+                        },
+                        body: bodyParams.toString()
+                    });
+
+                    const rawText = await resp.text();
+                    let result = null;
+                    try {
+                        result = JSON.parse(rawText);
+                    } catch (parseErr) {
+                        throw new Error('Server mengembalikan respons tak terduga (HTTP ' + resp.status + '): ' + rawText.substring(0, 180));
+                    }
+
+                    if (!resp.ok || !result.ok) {
+                        throw new Error(result.message || ('Gagal menyimpan paket ' + (idx + 1) + ' (HTTP ' + resp.status + ')'));
+                    }
+
+                    uploadId = result.upload_id;
+                    carryDate = result.carry_date;
+                    redirectUrl = result.redirect_url;
+                }
+
+                progressText.textContent = 'Selesai! Memuat tabel transaksi...';
+                window.location.href = redirectUrl || '/upload-keuangan?ok=1';
+            } catch (err) {
+                showError(err.message);
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles mr-2"></i> Proses & Baca File Keuangan';
+                progressWrap.classList.add('hidden');
+            }
         });
     }
 

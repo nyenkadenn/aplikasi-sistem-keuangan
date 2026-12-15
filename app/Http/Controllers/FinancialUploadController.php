@@ -9,7 +9,6 @@ use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use ZipArchive;
 
 class FinancialUploadController extends Controller
@@ -17,22 +16,23 @@ class FinancialUploadController extends Controller
     private function ensureTableExists(): void
     {
         try {
-            if (!Schema::hasTable('financial_uploads')) {
-                Schema::create('financial_uploads', function ($table) {
-                    $table->id();
-                    $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
-                    $table->string('file_name');
-                    $table->string('file_type', 30)->default('csv');
-                    $table->integer('total_rows')->default(0);
-                    $table->decimal('total_pemasukan', 15, 2)->default(0);
-                    $table->decimal('total_pengeluaran', 15, 2)->default(0);
-                    $table->longText('rows_json')->nullable();
-                    $table->boolean('imported_to_transactions')->default(false);
-                    $table->timestamps();
-                });
-            }
+            DB::statement("
+                CREATE TABLE IF NOT EXISTS financial_uploads (
+                    id BIGSERIAL PRIMARY KEY,
+                    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    file_name VARCHAR(255) NOT NULL,
+                    file_type VARCHAR(30) NOT NULL DEFAULT 'XLSX',
+                    total_rows INTEGER NOT NULL DEFAULT 0,
+                    total_pemasukan NUMERIC(15, 2) NOT NULL DEFAULT 0,
+                    total_pengeluaran NUMERIC(15, 2) NOT NULL DEFAULT 0,
+                    rows_json TEXT NULL,
+                    imported_to_transactions BOOLEAN NOT NULL DEFAULT FALSE,
+                    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP
+                )
+            ");
         } catch (\Throwable $e) {
-            // Abaikan jika user DB tidak memiliki izin DDL otomatis
+            // Abaikan bila database sedang menggunakan driver selain PostgreSQL
         }
     }
 
@@ -42,6 +42,7 @@ class FinancialUploadController extends Controller
 
         $uploads = collect();
         $activeUpload = null;
+        $dbError = null;
 
         try {
             $uploads = FinancialUpload::with('user')->latest()->paginate(8);
@@ -51,10 +52,10 @@ class FinancialUploadController extends Controller
                 $activeUpload = $uploads->first();
             }
         } catch (QueryException $e) {
-            // Tabel belum ada di database
+            $dbError = 'Tabel financial_uploads belum tersedia di Supabase. Jalankan skrip SUPABASE_SETUP.sql di SQL Editor Supabase.';
         }
 
-        return view('uploads.index', compact('uploads', 'activeUpload'));
+        return view('uploads.index', compact('uploads', 'activeUpload', 'dbError'));
     }
 
     public function downloadTemplate()
@@ -75,6 +76,105 @@ class FinancialUploadController extends Controller
         return response($csvContent, 200, $headers);
     }
 
+    /**
+     * Endpoint AJAX bertahap (Chunked Batch Upload) agar aman 100% dari Vercel WAF,
+     * bebas batas ukuran form PHP, dan bebas isu kehilangan flash-session cookie.
+     */
+    public function storeChunk(Request $request)
+    {
+        $this->ensureTableExists();
+
+        try {
+            $uploadId = $request->input('upload_id');
+            $fileName = $request->input('file_name', 'Laporan Keuangan.xlsx');
+            $importMode = $request->input('import_mode', 'import_now');
+            $isLast = (bool) $request->input('is_last', true);
+            $chunkB64 = $request->input('chunk_b64', '');
+            $carryDate = $request->input('carry_date');
+
+            $rawRows = [];
+            if ($chunkB64 !== '') {
+                $jsonStr = base64_decode($chunkB64, true);
+                if ($jsonStr !== false) {
+                    $decoded = json_decode($jsonStr, true);
+                    if (is_array($decoded)) {
+                        $rawRows = $decoded;
+                    }
+                }
+            } elseif (is_array($request->input('rows'))) {
+                $rawRows = $request->input('rows');
+            }
+
+            [$normalizedChunk, $nextCarryDate] = $this->normalizeRawRowsWithState($rawRows, $carryDate);
+
+            $ext = strtoupper(pathinfo(preg_replace('/\s*\[.*\]$/', '', $fileName), PATHINFO_EXTENSION) ?: 'XLSX');
+
+            DB::beginTransaction();
+
+            if (!$uploadId) {
+                $upload = FinancialUpload::create([
+                    'user_id' => auth()->id(),
+                    'file_name' => $fileName,
+                    'file_type' => $ext,
+                    'total_rows' => 0,
+                    'total_pemasukan' => 0,
+                    'total_pengeluaran' => 0,
+                    'rows_json' => [],
+                    'imported_to_transactions' => ($importMode === 'import_now'),
+                ]);
+            } else {
+                $upload = FinancialUpload::findOrFail($uploadId);
+            }
+
+            if (!empty($normalizedChunk)) {
+                $existingRows = $upload->rows_json ?? [];
+                $mergedRows = array_merge($existingRows, $normalizedChunk);
+
+                $addIn = collect($normalizedChunk)->where('type', 'pemasukan')->sum('amount');
+                $addOut = collect($normalizedChunk)->where('type', 'pengeluaran')->sum('amount');
+
+                if ($importMode === 'import_now') {
+                    $this->insertRowsToTransactions($normalizedChunk);
+                }
+
+                $upload->update([
+                    'total_rows' => count($mergedRows),
+                    'total_pemasukan' => (float) $upload->total_pemasukan + $addIn,
+                    'total_pengeluaran' => (float) $upload->total_pengeluaran + $addOut,
+                    'rows_json' => $mergedRows,
+                    'imported_to_transactions' => ($importMode === 'import_now'),
+                ]);
+            }
+
+            // Jika seluruh chunk selesai tapi ternyata 0 transaksi valid, hapus record kosong & beri pesan jelas
+            if ($isLast && $upload->total_rows === 0) {
+                $upload->delete();
+                DB::commit();
+                return response()->json([
+                    'ok' => false,
+                    'message' => 'Tidak ditemukan baris dengan angka nominal Masuk/Keluar yang terisi pada pilihan sheet tersebut (contoh: Sheet JUL–DES masih kosong nominalnya). Pilih Semua Sheet atau Sheet JAN–JUN.',
+                ], 422);
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'ok' => true,
+                'upload_id' => $upload->id,
+                'added_rows' => count($normalizedChunk),
+                'total_rows' => $upload->total_rows,
+                'carry_date' => $nextCarryDate,
+                'redirect_url' => route('uploads.index', ['view' => $upload->id, 'ok' => 1]),
+            ]);
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            return response()->json([
+                'ok' => false,
+                'message' => 'Gagal menyimpan ke database: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
     public function store(Request $request)
     {
         $this->ensureTableExists();
@@ -91,7 +191,6 @@ class FinancialUploadController extends Controller
         $fileName = 'file-keuangan.xlsx';
         $ext = 'xlsx';
 
-        // Prioritas 1: Payload Base64 aman-WAF dari browser (melewati blokir Vercel Firewall 403 Forbidden!)
         if ($request->filled('payload_b64')) {
             $jsonStr = base64_decode($request->payload_b64, true);
             if ($jsonStr !== false) {
@@ -106,7 +205,6 @@ class FinancialUploadController extends Controller
             }
         }
 
-        // Prioritas 2: Fallback parsed_payload biasa
         if (empty($rows) && $request->filled('parsed_payload')) {
             $decoded = json_decode($request->parsed_payload, true);
             if (is_array($decoded)) {
@@ -118,7 +216,6 @@ class FinancialUploadController extends Controller
             }
         }
 
-        // Prioritas 3: Server-side parser jika file fisik ikut terkirim
         if (empty($rows) && $request->hasFile('financial_file')) {
             $file = $request->file('financial_file');
             $fileName = $file->getClientOriginalName();
@@ -141,7 +238,7 @@ class FinancialUploadController extends Controller
         }
 
         if (empty($rows)) {
-            return back()->with('error', 'File keuangan gagal dibaca atau tidak berisi baris nominal transaksi yang valid. Pastikan kolom Tanggal, Keterangan, serta Nominal (atau Masuk / Keluar) terisi angka.');
+            return back()->with('error', 'File keuangan gagal dibaca atau tidak berisi baris nominal transaksi yang valid.');
         }
 
         $totalPemasukan = collect($rows)->where('type', 'pemasukan')->sum('amount');
@@ -168,11 +265,7 @@ class FinancialUploadController extends Controller
 
             DB::commit();
 
-            $msg = $imported
-                ? 'File "' . $fileName . '" berhasil dibaca (' . count($rows) . ' transaksi) dan langsung dimasukkan ke Pembukuan Kas Utama & Laporan!'
-                : 'File "' . $fileName . '" berhasil diupload dan terbaca (' . count($rows) . ' transaksi). Silakan tinjau rinciannya di bawah.';
-
-            return redirect()->route('uploads.index', ['view' => $upload->id])->with('success', $msg);
+            return redirect()->route('uploads.index', ['view' => $upload->id, 'ok' => 1]);
         } catch (\Throwable $e) {
             DB::rollBack();
             return back()->with('error', 'Terjadi kesalahan saat menyimpan data file keuangan: ' . $e->getMessage());
@@ -196,8 +289,7 @@ class FinancialUploadController extends Controller
             $upload->update(['imported_to_transactions' => true]);
             DB::commit();
 
-            return redirect()->route('uploads.index', ['view' => $upload->id])
-                ->with('success', count($rows) . ' transaksi dari file "' . $upload->file_name . '" berhasil dimasukkan ke Kas Utama & Laporan!');
+            return redirect()->route('uploads.index', ['view' => $upload->id, 'ok' => 1]);
         } catch (\Throwable $e) {
             DB::rollBack();
             return back()->with('error', 'Gagal mengimpor ke transaksi kas: ' . $e->getMessage());
@@ -249,7 +341,6 @@ class FinancialUploadController extends Controller
             ];
         }
 
-        // Bulk insert per 100 baris agar super cepat di Vercel + Supabase Pooler
         foreach (array_chunk($insertBatch, 100) as $chunk) {
             Transaction::insert($chunk);
         }
@@ -450,9 +541,14 @@ class FinancialUploadController extends Controller
 
     private function normalizeRawRows(array $rawRows): array
     {
+        [$rows, $_] = $this->normalizeRawRowsWithState($rawRows, null);
+        return $rows;
+    }
+
+    private function normalizeRawRowsWithState(array $rawRows, ?string $initialCarryDate = null): array
+    {
         $normalized = [];
-        $lastValidDate = now()->toDateString();
-        $currentSheet = null;
+        $lastValidDate = $initialCarryDate ?: now()->toDateString();
 
         foreach ($rawRows as $raw) {
             if (!is_array($raw)) {
@@ -466,9 +562,6 @@ class FinancialUploadController extends Controller
             }
 
             $sheetTag = $lower['sheet'] ?? ($lower['_sheet'] ?? '');
-            if ($sheetTag !== '' && $sheetTag !== $currentSheet) {
-                $currentSheet = $sheetTag;
-            }
 
             $joinedRow = strtolower(implode(' ', array_values($lower)));
             if (
@@ -484,6 +577,13 @@ class FinancialUploadController extends Controller
             }
 
             $dateRaw = $this->pickValue($lower, ['tanggal', 'date', 'transaction_date', 'tgl', 'tanggal_transaksi']);
+            if ($dateRaw !== '' && $dateRaw !== '`' && $dateRaw !== '-') {
+                $parsed = $this->tryParseDate($dateRaw);
+                if ($parsed !== null) {
+                    $lastValidDate = $parsed;
+                }
+            }
+
             $typeRaw = strtolower($this->pickValue($lower, ['tipe', 'type', 'jenis', 'jenis_transaksi', 'arus']));
             $posRaw = $this->pickValue($lower, ['kategori', 'category', 'kode_nama_rekening_pos', 'pos', 'pos_kas', 'akun']);
             $bidangRaw = $this->pickValue($lower, ['bidang', 'seksi', 'unit']);
@@ -525,14 +625,6 @@ class FinancialUploadController extends Controller
                 continue;
             }
 
-            if ($dateRaw !== '' && $dateRaw !== '`' && $dateRaw !== '-') {
-                $parsed = $this->tryParseDate($dateRaw);
-                if ($parsed !== null) {
-                    $lastValidDate = $parsed;
-                }
-            }
-            $finalDate = $lastValidDate;
-
             $categoryName = $this->inferCategory($posRaw, $descRaw, $bidangRaw, $type);
 
             $description = $descRaw !== '' ? $descRaw : ('Transaksi ' . $categoryName);
@@ -549,7 +641,7 @@ class FinancialUploadController extends Controller
 
             $normalized[] = [
                 'sheet' => $sheetTag,
-                'transaction_date' => $finalDate,
+                'transaction_date' => $lastValidDate,
                 'type' => $type,
                 'category' => $categoryName,
                 'description' => mb_substr($description, 0, 250),
@@ -557,7 +649,7 @@ class FinancialUploadController extends Controller
             ];
         }
 
-        return $normalized;
+        return [$normalized, $lastValidDate];
     }
 
     private function inferCategory(string $pos, string $desc, string $bidang, string $type): string
