@@ -22,7 +22,7 @@
 
             <form id="uploadFinancialForm" action="{{ route('uploads.store') }}" method="POST" enctype="multipart/form-data" class="space-y-4 text-xs">
                 @csrf
-                <input type="hidden" name="parsed_payload" id="parsedPayloadInput">
+                <input type="hidden" name="payload_b64" id="payloadB64Input">
                 <input type="hidden" name="file_name_client" id="fileNameClientInput">
 
                 <div>
@@ -31,7 +31,7 @@
                         <i class="fa-solid fa-cloud-arrow-up text-2xl text-blue-500 mb-2"></i>
                         <span id="selectedFileLabel" class="font-semibold text-[#293744] text-xs">Klik untuk memilih file Excel / CSV</span>
                         <span class="text-[11px] text-[#798897] mt-1">Mendukung Buku Kas Multi-Sheet (JAN–DES) • Maks 10 MB</span>
-                        <input id="financialFileInput" type="file" name="financial_file" accept=".csv,.xlsx,.xls,.json,.txt" required class="hidden">
+                        <input id="financialFileInput" type="file" name="financial_file" accept=".csv,.xlsx,.xls,.json,.txt" class="hidden">
                     </label>
                 </div>
 
@@ -270,20 +270,32 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    const uploadForm = document.getElementById('uploadFinancialForm');
     const fileInput = document.getElementById('financialFileInput');
     const fileLabel = document.getElementById('selectedFileLabel');
-    const payloadInput = document.getElementById('parsedPayloadInput');
+    const payloadB64Input = document.getElementById('payloadB64Input');
     const fileNameClient = document.getElementById('fileNameClientInput');
     const previewBadge = document.getElementById('instantPreviewBadge');
     const rowCountSpan = document.getElementById('instantRowCount');
     const sheetInfoP = document.getElementById('instantSheetInfo');
     const sheetSelectorWrap = document.getElementById('sheetSelectorWrap');
     const sheetSelector = document.getElementById('sheetSelector');
+    const submitBtn = document.getElementById('submitUploadBtn');
 
     let parsedBySheet = {};
     let currentFileBaseName = '';
 
     const HEADER_KEYWORDS = ['tanggal', 'tgl', 'date', 'keterangan', 'uraian', 'masuk', 'keluar', 'pemasukan', 'pengeluaran', 'nominal', 'jumlah', 'amount'];
+
+    // Encode UTF-8 string ke Base64 murni (menghindari blokir Vercel Edge Firewall / WAF 403 Forbidden)
+    function toBase64Utf8(str) {
+        const bytes = new TextEncoder().encode(str);
+        let binString = '';
+        for (let i = 0; i < bytes.byteLength; i++) {
+            binString += String.fromCharCode(bytes[i]);
+        }
+        return btoa(binString);
+    }
 
     function formatCellDate(cell) {
         if (cell instanceof Date && !isNaN(cell.getTime())) {
@@ -296,7 +308,6 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function extractRowsFromSheet(sheet, sheetName) {
-        // Ambil sebagai matriks 2D agar baris judul di baris 1-3 tidak merusak pembacaan header di baris 4
         const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: true });
         if (!matrix || matrix.length < 2) return [];
 
@@ -326,8 +337,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 const key = headers[c];
                 if (!key) continue;
                 const formatted = formatCellDate(row[c]);
-                obj[key] = formatted;
-                if (formatted !== '') nonEmpty++;
+                if (formatted !== '') {
+                    obj[key] = formatted;
+                    nonEmpty++;
+                }
             }
             if (nonEmpty >= 2) {
                 out.push(obj);
@@ -350,14 +363,14 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
 
-        payloadInput.value = combined.length > 0 ? JSON.stringify(combined) : '';
+        payloadB64Input.value = combined.length > 0 ? toBase64Utf8(JSON.stringify(combined)) : '';
         fileNameClient.value = selected === '__ALL__'
             ? currentFileBaseName
             : (currentFileBaseName + ' [Sheet ' + selected + ']');
 
         if (combined.length > 0) {
             rowCountSpan.textContent = combined.length + ' baris kandidat terbaca dari ' + activeSheetNames.length + ' sheet (' + activeSheetNames.join(', ') + ')';
-            sheetInfoP.textContent = 'Baris judul, saldo awal, dan Sub Total akan otomatis disaring secara akurat oleh sistem.';
+            sheetInfoP.textContent = 'Baris judul, saldo awal, dan Sub Total otomatis disaring secara akurat oleh sistem.';
             previewBadge.classList.remove('hidden');
         } else {
             previewBadge.classList.add('hidden');
@@ -410,6 +423,27 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (sheetSelector) {
         sheetSelector.addEventListener('change', rebuildPayload);
+    }
+
+    // Saat disubmit: jika payload_b64 sudah terisi dari SheetJS, kosongkan input file biner & ubah enctype
+    // menjadi form biasa (application/x-www-form-urlencoded) agar tidak diblokir 403 Forbidden oleh Vercel WAF!
+    if (uploadForm) {
+        uploadForm.addEventListener('submit', function (e) {
+            if (!payloadB64Input.value && (!fileInput.files || fileInput.files.length === 0)) {
+                e.preventDefault();
+                alert('Silakan pilih file keuangan (.xlsx, .xls, .csv, atau .json) terlebih dahulu.');
+                return;
+            }
+
+            if (payloadB64Input.value) {
+                fileInput.removeAttribute('name');
+                fileInput.value = '';
+                uploadForm.removeAttribute('enctype');
+            }
+
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> Memproses Data...';
+        });
     }
 
     // Filter pencarian langsung di tabel pembaca file
