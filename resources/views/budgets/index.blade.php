@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('page_title', 'Rencana Anggaran Biaya (RAB)')
-@section('page_subtitle', 'Perencanaan pagu anggaran tahunan dan pemantauan realisasi pengeluaran stasi')
+@section('page_subtitle', 'Perencanaan anggaran tahunan dan pemantauan realisasi pengeluaran stasi')
 
 @section('page_actions')
 <button onclick="document.getElementById('modalTambahRab').classList.remove('hidden')"
@@ -12,20 +12,16 @@
 
 @section('content')
 <div class="space-y-5">
-    <!-- Ringkasan RAB & Filter Tahun -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div class="bg-white p-4 rounded-xl border border-[#D8DCDF] shadow-sm">
-            <span class="text-xs font-semibold text-[#606B76]">Total Pagu RAB ({{ $year }})</span>
-            <div class="text-lg font-extrabold text-[#293744] mt-1">Rp {{ number_format($totalPagu, 0, ',', '.') }}</div>
-        </div>
+    <!-- Ringkasan Realisasi & Filter Tahun (Sisa Anggaran dihapus sesuai revisi) -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div class="bg-[#FFDADF]/60 p-4 rounded-xl border border-[#F3C5CC] shadow-sm">
             <span class="text-xs font-semibold text-[#9f1239]">Realisasi Pengeluaran ({{ $year }})</span>
             <div class="text-lg font-extrabold text-[#293744] mt-1">Rp {{ number_format($totalRealisasi, 0, ',', '.') }}</div>
         </div>
-        <div class="bg-[#D8F2E4]/70 p-4 rounded-xl border border-[#CBE5D8] shadow-sm flex items-center justify-between">
+        <div class="bg-white p-4 rounded-xl border border-[#D8DCDF] shadow-sm flex items-center justify-between gap-3">
             <div>
-                <span class="text-xs font-semibold text-emerald-800">Sisa Pagu Anggaran</span>
-                <div class="text-lg font-extrabold text-[#293744] mt-1">Rp {{ number_format($totalPagu - $totalRealisasi, 0, ',', '.') }}</div>
+                <span class="text-xs font-semibold text-[#606B76]">Periode Tahun Anggaran</span>
+                <div class="text-base font-extrabold text-[#293744] mt-1">Tahun {{ $year }}</div>
             </div>
             <form action="{{ route('anggaran.index') }}" method="GET" class="flex items-center space-x-1.5 text-xs">
                 <input type="number" name="year" value="{{ $year }}" class="w-20 px-2.5 py-1.5 border border-[#C4CFDA] rounded-lg bg-white font-bold">
@@ -43,9 +39,8 @@
                         <tr>
                             <th class="px-4 py-3">Tahun</th>
                             <th class="px-4 py-3">Pos Kategori Pengeluaran</th>
-                            <th class="px-4 py-3 text-right">Pagu Anggaran</th>
+                            <th class="px-4 py-3 text-right">Anggaran</th>
                             <th class="px-4 py-3 text-right">Realisasi Terpakai</th>
-                            <th class="px-4 py-3 text-right">Sisa Anggaran</th>
                             <th class="px-4 py-3">Catatan</th>
                             <th class="px-4 py-3 text-center">Aksi</th>
                         </tr>
@@ -54,16 +49,12 @@
                         @forelse($budgets as $b)
                         @php
                             $used = (float) ($realisasiByCat[$b->category_id] ?? 0);
-                            $rem = (float) $b->allocated_amount - $used;
                         @endphp
                         <tr class="hover:bg-[#F7F9FA]">
                             <td class="px-4 py-3 font-bold">{{ $b->year }}</td>
                             <td class="px-4 py-3 font-semibold">{{ $b->category->name ?? '-' }}</td>
                             <td class="px-4 py-3 text-right font-bold">Rp {{ number_format($b->allocated_amount, 0, ',', '.') }}</td>
                             <td class="px-4 py-3 text-right font-semibold text-rose-700">Rp {{ number_format($used, 0, ',', '.') }}</td>
-                            <td class="px-4 py-3 text-right font-bold {{ $rem >= 0 ? 'text-emerald-700' : 'text-rose-700' }}">
-                                Rp {{ number_format($rem, 0, ',', '.') }}
-                            </td>
                             <td class="px-4 py-3 text-[#606B76]">{{ $b->notes ?? '-' }}</td>
                             <td class="px-4 py-3 text-center whitespace-nowrap">
                                 <div class="inline-flex items-center space-x-1.5">
@@ -84,7 +75,7 @@
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="7" class="px-4 py-8 text-center text-[#798897]">Belum ada alokasi RAB pada tahun {{ $year }}.</td>
+                            <td colspan="6" class="px-4 py-8 text-center text-[#798897]">Belum ada alokasi RAB pada tahun {{ $year }}.</td>
                         </tr>
                         @endforelse
                     </tbody>
@@ -120,7 +111,7 @@
                 </select>
             </div>
             <div>
-                <label class="block font-semibold text-[#4E5A64] mb-1">Pagu Anggaran (Rp)</label>
+                <label class="block font-semibold text-[#4E5A64] mb-1">Alokasi Anggaran (Rp)</label>
                 <input type="number" name="allocated_amount" min="0" required placeholder="Contoh: 10000000" class="w-full px-3 py-2 border border-[#C4CFDA] rounded-lg">
             </div>
             <div>
@@ -158,7 +149,7 @@
                 </select>
             </div>
             <div>
-                <label class="block font-semibold text-[#4E5A64] mb-1">Pagu Anggaran (Rp)</label>
+                <label class="block font-semibold text-[#4E5A64] mb-1">Alokasi Anggaran (Rp)</label>
                 <input type="number" name="allocated_amount" id="editRabAmount" min="0" required class="w-full px-3 py-2 border border-[#C4CFDA] rounded-lg">
             </div>
             <div>

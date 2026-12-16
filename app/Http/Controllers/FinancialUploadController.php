@@ -120,7 +120,7 @@ class FinancialUploadController extends Controller
                     'total_pemasukan' => 0,
                     'total_pengeluaran' => 0,
                     'rows_json' => [],
-                    'imported_to_transactions' => ($importMode === 'import_now'),
+                    'imported_to_transactions' => ($importMode === 'import_now') ? DB::raw('true') : DB::raw('false'),
                 ]);
             } else {
                 $upload = FinancialUpload::findOrFail($uploadId);
@@ -142,7 +142,7 @@ class FinancialUploadController extends Controller
                     'total_pemasukan' => (float) $upload->total_pemasukan + $addIn,
                     'total_pengeluaran' => (float) $upload->total_pengeluaran + $addOut,
                     'rows_json' => $mergedRows,
-                    'imported_to_transactions' => ($importMode === 'import_now'),
+                    'imported_to_transactions' => ($importMode === 'import_now') ? DB::raw('true') : DB::raw('false'),
                 ]);
             }
 
@@ -260,7 +260,7 @@ class FinancialUploadController extends Controller
                 'total_pemasukan' => $totalPemasukan,
                 'total_pengeluaran' => $totalPengeluaran,
                 'rows_json' => $rows,
-                'imported_to_transactions' => $imported,
+                'imported_to_transactions' => $imported ? DB::raw('true') : DB::raw('false'),
             ]);
 
             DB::commit();
@@ -286,7 +286,7 @@ class FinancialUploadController extends Controller
         DB::beginTransaction();
         try {
             $this->insertRowsToTransactions($rows);
-            $upload->update(['imported_to_transactions' => true]);
+            $upload->update(['imported_to_transactions' => DB::raw('true')]);
             DB::commit();
 
             return redirect()->route('uploads.index', ['view' => $upload->id, 'ok' => 1]);

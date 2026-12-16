@@ -107,12 +107,6 @@
                 </div>
 
                 <div class="flex items-center space-x-4">
-                    @if(in_array($user->role, ['admin', 'bendahara']))
-                    <a href="{{ route('uploads.index') }}"
-                        class="hidden sm:inline-flex items-center px-3.5 py-1.5 rounded-xl text-xs font-bold transition {{ request()->routeIs('uploads.*') ? 'bg-[#4E5A64] text-white' : 'bg-[#E6EFF3] text-[#293744] hover:bg-[#A3BCD6]/60 border border-[#C4CFDA]' }}">
-                        <i class="fa-solid fa-file-arrow-up mr-1.5"></i> Upload File Keuangan
-                    </a>
-                    @endif
 
                     <a href="{{ route('profile.index') }}" class="flex items-center space-x-3 hover:opacity-90">
                         <span class="text-xs sm:text-sm font-semibold text-[#293744]">Hi, {{ $roleLabel }}</span>
