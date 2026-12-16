@@ -15,6 +15,6 @@ Aplikasi berbasis web (Laravel 10 + PostgreSQL Supabase + Vercel Serverless) unt
 1. Buka **SQL Editor** di Supabase, jalankan seluruh isi file `SUPABASE_SETUP.sql`.
 2. Upload seluruh isi proyek ini ke repositori **GitHub** Anda (pastikan `composer.json`, `vercel.json`, `api/`, `app/`, `public/`, `resources/`, `routes/` berada di root repositori).
 3. Import repositori GitHub tersebut di **Vercel**, lalu tambahkan 2 *Environment Variables*:
-   - `APP_KEY` = `base64:XG8d2mU9O1ZqU5+f9kXwQ6l1oV3YxP8zK7jN4eM0sT2=`
+   - `APP_KEY` = *`App Key`*
    - `DB_PASSWORD` = *(password database Supabase Anda)*
 4. Klik **Deploy**.
