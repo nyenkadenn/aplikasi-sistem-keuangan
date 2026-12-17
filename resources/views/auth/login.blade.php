@@ -3,101 +3,62 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#203A3A">
-    <title>Masuk — Sistem Informasi Keuangan St. Martinus</title>
+    <title>Login - Sistem Informasi Keuangan Gereja St. Martinus Selorejo</title>
     <link rel="icon" type="image/png" href="{{ route('app.favicon') }}">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <link href="{{ asset('css/app.css') }}" rel="stylesheet">
 </head>
-<body class="login-body">
-    <main class="login-shell">
-        <section class="login-intro">
-            <div class="login-brand">
-                <span class="login-logo">
-                    <img src="{{ route('app.logo') }}" alt="Logo Gereja St. Martinus">
+<body class="bg-[#F7F9FA] min-h-screen flex flex-col items-center justify-center p-4 text-[#293744]">
+    <div class="w-full max-w-md text-center mb-6">
+        <div class="w-24 h-24 mx-auto mb-3 rounded-full bg-[#E1E5EC] p-1.5 shadow-sm flex items-center justify-center">
+            <img src="{{ route('app.logo') }}" alt="Logo Gereja St. Martinus" class="w-full h-full object-contain">
+        </div>
+        <h1 class="text-xl font-bold text-[#293744] tracking-tight">Sistem Informasi Keuangan</h1>
+        <p class="text-sm font-semibold text-[#4E5A64] mt-0.5">Gereja St. Martinus Selorejo</p>
+    </div>
+
+    <div class="w-full max-w-md bg-white rounded-2xl border border-[#D8DCDF] shadow-sm px-7 py-8">
+        <p class="text-center text-xs font-medium text-[#798897] mb-6">
+            Silahkan Login Untuk Mengakses Sistem
+        </p>
+
+        @if($errors->any())
+        <div class="mb-4 bg-[#FFDADF] border border-[#FD6176] text-[#9f1239] text-xs p-3 rounded-lg flex items-center">
+            <i class="fa-solid fa-circle-exclamation mr-2"></i>
+            <span>{{ $errors->first() }}</span>
+        </div>
+        @endif
+
+        <form action="{{ route('login') }}" method="POST" class="space-y-3.5">
+            @csrf
+            <div class="relative">
+                <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-[#798897]">
+                    <i class="fa-solid fa-user text-sm"></i>
                 </span>
-                <span class="login-brand-name">Gereja St. Martinus<br><small>Selorejo</small></span>
+                <input type="text" name="username" value="{{ old('username') }}" required autofocus
+                    class="w-full pl-10 pr-4 py-2.5 bg-white border border-[#C4CFDA] rounded-lg text-sm text-[#293744] placeholder-[#9FADBA] focus:outline-none focus:border-[#798897]"
+                    placeholder="Username">
             </div>
 
-            <div class="login-intro-copy">
-                <span class="login-overline">SISTEM INFORMASI KEUANGAN</span>
-                <h1>Pengelolaan yang tertib.<br><em>Pelaporan yang transparan.</em></h1>
-                <p>Ruang kerja digital untuk membantu pencatatan, pemantauan, dan pelaporan keuangan stasi secara lebih teratur.</p>
+            <div class="relative">
+                <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-[#798897]">
+                    <i class="fa-solid fa-lock text-sm"></i>
+                </span>
+                <input type="password" name="password" required
+                    class="w-full pl-10 pr-4 py-2.5 bg-white border border-[#C4CFDA] rounded-lg text-sm text-[#293744] placeholder-[#9FADBA] focus:outline-none focus:border-[#798897]"
+                    placeholder="Password">
             </div>
 
-            <div class="login-intro-foot">
-                <span class="intro-rule"></span>
-                <span>PENCATATAN <b>·</b> PENGAWASAN <b>·</b> PELAPORAN</span>
-            </div>
-            <span class="login-decoration login-decoration-one"></span>
-            <span class="login-decoration login-decoration-two"></span>
-        </section>
+            <button type="submit"
+                class="w-full flex items-center pl-3.5 pr-4 py-2.5 bg-[#E1E5EC] hover:bg-[#CBD2DC] border border-[#C4CFDA] text-[#293744] font-semibold rounded-lg text-sm transition">
+                <i class="fa-solid fa-right-to-bracket text-[#798897] mr-3"></i>
+                <span>Masuk</span>
+            </button>
+        </form>
 
-        <section class="login-form-panel">
-            <div class="login-form-wrap">
-                <div class="login-mobile-brand">
-                    <img src="{{ route('app.logo') }}" alt="Logo Gereja St. Martinus">
-                    <span>St. Martinus Selorejo</span>
-                </div>
-                <div class="login-form-heading">
-                    <span class="form-overline">SELAMAT DATANG KEMBALI</span>
-                    <h2>Masuk ke akun</h2>
-                    <p>Gunakan akun yang telah diberikan oleh administrator.</p>
-                </div>
-
-                @if($errors->any())
-                    <div class="login-error" role="alert">
-                        <i class="fa-solid fa-circle-exclamation"></i>
-                        <span>{{ $errors->first() }}</span>
-                    </div>
-                @endif
-
-                <form action="{{ route('login') }}" method="POST" class="login-form">
-                    @csrf
-                    <div class="login-field">
-                        <label for="username">Username</label>
-                        <div class="login-input-wrap">
-                            <i class="fa-regular fa-user"></i>
-                            <input id="username" type="text" name="username" value="{{ old('username') }}" required autofocus autocomplete="username" placeholder="Masukkan username">
-                        </div>
-                    </div>
-                    <div class="login-field">
-                        <label for="password">Password</label>
-                        <div class="login-input-wrap">
-                            <i class="fa-solid fa-lock"></i>
-                            <input id="password" type="password" name="password" required autocomplete="current-password" placeholder="Masukkan password">
-                            <button type="button" class="password-toggle" onclick="togglePassword()" aria-label="Tampilkan atau sembunyikan password">
-                                <i id="passwordToggleIcon" class="fa-regular fa-eye"></i>
-                            </button>
-                        </div>
-                    </div>
-                    <button type="submit" class="login-submit">
-                        <span>Masuk ke sistem</span>
-                        <i class="fa-solid fa-arrow-right"></i>
-                    </button>
-                </form>
-
-                <div class="login-security-note">
-                    <i class="fa-solid fa-shield-halved"></i>
-                    <span>Akses hanya untuk pengurus yang memiliki akun terdaftar. Jaga kerahasiaan informasi masuk Anda.</span>
-                </div>
-            </div>
-            <div class="login-copyright">© {{ date('Y') }} Gereja St. Martinus Selorejo</div>
-        </section>
-    </main>
-<script>
-function togglePassword() {
-    const field = document.getElementById('password');
-    const icon = document.getElementById('passwordToggleIcon');
-    const shouldShow = field.type === 'password';
-    field.type = shouldShow ? 'text' : 'password';
-    icon.classList.toggle('fa-eye', !shouldShow);
-    icon.classList.toggle('fa-eye-slash', shouldShow);
-}
-</script>
+        <div class="mt-6 pt-4 border-t border-[#F0F3F5] text-center text-[11px] text-[#798897]">
+            Akun Default: <strong>admin</strong> / <strong>bendahara</strong> / <strong>ketua</strong> &bull; Password: <strong>password123</strong>
+        </div>
+    </div>
 </body>
 </html>

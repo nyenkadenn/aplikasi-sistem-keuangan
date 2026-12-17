@@ -3,170 +3,157 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#203A3A">
     <title>@yield('title', 'Sistem Informasi Keuangan - Gereja St. Martinus Selorejo')</title>
     <link rel="icon" type="image/png" href="{{ route('app.favicon') }}">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <link href="{{ asset('css/app.css') }}" rel="stylesheet">
 </head>
-<body class="app-body">
+<body class="bg-[#F7F9FA] font-sans text-[#293744]">
     @php
         $user = auth()->user();
-        $roleLabel = $user->role === 'admin' ? 'Administrator' : ($user->role === 'bendahara' ? 'Bendahara' : 'Ketua Stasi');
-        $userInitial = strtoupper(substr($user->name ?? 'U', 0, 1));
+        $roleLabel = $user->role === 'admin' ? 'Admin' : ($user->role === 'bendahara' ? 'Bendahara' : 'Ketua Stasi');
     @endphp
-
-    <div class="app-shell">
-        <aside class="app-sidebar">
-            <div class="sidebar-main">
-                <a href="{{ route('dashboard') }}" class="sidebar-brand">
-                    <span class="brand-mark">
-                        <img src="{{ route('app.logo') }}" alt="Logo Gereja St. Martinus">
-                    </span>
-                    <span class="brand-copy">
-                        <strong>St. Martinus</strong>
-                        <small>Sistem Informasi Keuangan</small>
-                    </span>
-                </a>
-
-                <div class="sidebar-divider"></div>
-
-                <div class="nav-section-label">RINGKASAN</div>
-                <nav class="sidebar-nav" aria-label="Navigasi utama">
-                    <a href="{{ route('dashboard') }}" class="sidebar-link {{ request()->routeIs('dashboard') ? 'is-active' : '' }}">
-                        <i class="fa-solid fa-chart-pie"></i>
-                        <span>Dashboard</span>
+    <div class="flex flex-col md:flex-row min-h-screen">
+        <!-- Sidebar Abu-Abu Kebiruan Terang (#E1E5EC) Identik Mockup -->
+        <aside class="w-full md:w-64 bg-[#E1E5EC] text-[#293744] flex flex-col justify-between border-r border-[#CFD6DF] flex-shrink-0">
+            <div>
+                <!-- Brand Logo Atas Sidebar -->
+                <div class="px-5 pt-6 pb-5 text-center border-b border-[#CFD6DF]/70 flex md:block items-center justify-between">
+                    <a href="{{ route('dashboard') }}" class="flex md:block items-center space-x-3 md:space-x-0 text-left md:text-center">
+                        <img src="{{ route('app.logo') }}" alt="Logo Gereja St. Martinus" class="w-11 h-11 md:w-16 md:h-16 md:mx-auto md:mb-2 object-contain drop-shadow-sm">
+                        <div>
+                            <div class="text-xs font-bold text-[#293744] leading-snug">Sistem Informasi Keuangan</div>
+                            <div class="text-[11px] font-medium text-[#606B76]">Gereja St. Martinus Selorejo</div>
+                        </div>
                     </a>
-                </nav>
+                    <form action="{{ route('logout') }}" method="POST" class="md:hidden">
+                        @csrf
+                        <button type="submit" class="p-2 text-[#4E5A64] hover:text-rose-600" title="Keluar">
+                            <i class="fa-solid fa-right-from-bracket"></i>
+                        </button>
+                    </form>
+                </div>
 
-                @if($user->role === 'admin')
-                    <div class="nav-section-label">PENGELOLAAN</div>
-                    <nav class="sidebar-nav" aria-label="Pengelolaan">
-                        <a href="{{ route('kategori.index') }}" class="sidebar-link {{ request()->routeIs('kategori.*') ? 'is-active' : '' }}">
-                            <i class="fa-solid fa-layer-group"></i>
-                            <span>Kategori</span>
-                        </a>
-                        <a href="{{ route('anggaran.index') }}" class="sidebar-link {{ request()->routeIs('anggaran.*') ? 'is-active' : '' }}">
-                            <i class="fa-solid fa-wallet"></i>
-                            <span>Anggaran</span>
-                        </a>
-                        <a href="{{ route('pengguna.index') }}" class="sidebar-link {{ request()->routeIs('pengguna.*') ? 'is-active' : '' }}">
-                            <i class="fa-solid fa-users-gear"></i>
-                            <span>Pengguna</span>
-                        </a>
-                    </nav>
-                @endif
-
-                @if(in_array($user->role, ['admin', 'bendahara']))
-                    <div class="nav-section-label">KEUANGAN</div>
-                    <nav class="sidebar-nav" aria-label="Keuangan">
-                        <a href="{{ route('transactions.index', 'pemasukan') }}" class="sidebar-link {{ request()->is('transaksi/pemasukan*') ? 'is-active' : '' }}">
-                            <i class="fa-solid fa-arrow-trend-up"></i>
-                            <span>Pemasukan</span>
-                        </a>
-                        <a href="{{ route('transactions.index', 'pengeluaran') }}" class="sidebar-link {{ request()->is('transaksi/pengeluaran*') ? 'is-active' : '' }}">
-                            <i class="fa-solid fa-arrow-trend-down"></i>
-                            <span>Pengeluaran</span>
-                        </a>
-                        <a href="{{ route('uploads.index') }}" class="sidebar-link {{ request()->routeIs('uploads.*') ? 'is-active' : '' }}">
-                            <i class="fa-solid fa-file-arrow-up"></i>
-                            <span>Impor Data</span>
-                        </a>
-                    </nav>
-                @endif
-
-                <div class="nav-section-label">LAINNYA</div>
-                <nav class="sidebar-nav" aria-label="Lainnya">
-                    <a href="{{ route('reports.index') }}" class="sidebar-link {{ request()->routeIs('reports.*') ? 'is-active' : '' }}">
-                        <i class="fa-solid fa-file-lines"></i>
-                        <span>Laporan</span>
+                <!-- Menu Navigasi Utama Sesuai Peran & Mockup -->
+                <nav class="p-3 space-y-1.5 flex md:block overflow-x-auto">
+                    <a href="{{ route('dashboard') }}"
+                        class="flex items-center px-4 py-2.5 text-xs sm:text-sm rounded-xl whitespace-nowrap transition {{ request()->routeIs('dashboard') ? 'bg-white text-[#293744] font-bold shadow-sm' : 'text-[#4E5A64] hover:bg-white/60 font-medium' }}">
+                        <i class="fa-solid fa-house w-5 mr-2.5 text-[#606B76]"></i> Dashboard
                     </a>
-                    <a href="{{ route('profile.index') }}" class="sidebar-link {{ request()->routeIs('profile.*') ? 'is-active' : '' }}">
-                        <i class="fa-regular fa-circle-user"></i>
-                        <span>Profil akun</span>
+
+                    @if($user->role === 'admin')
+                    <a href="{{ route('kategori.index') }}"
+                        class="flex items-center px-4 py-2.5 text-xs sm:text-sm rounded-xl whitespace-nowrap transition {{ request()->routeIs('kategori.*') ? 'bg-white text-[#293744] font-bold shadow-sm' : 'text-[#4E5A64] hover:bg-white/60 font-medium' }}">
+                        <i class="fa-solid fa-folder-tree w-5 mr-2.5 text-[#606B76]"></i> Kelola Kategori
+                    </a>
+                    <a href="{{ route('anggaran.index') }}"
+                        class="flex items-center px-4 py-2.5 text-xs sm:text-sm rounded-xl whitespace-nowrap transition {{ request()->routeIs('anggaran.*') ? 'bg-white text-[#293744] font-bold shadow-sm' : 'text-[#4E5A64] hover:bg-white/60 font-medium' }}">
+                        <i class="fa-solid fa-coins w-5 mr-2.5 text-[#606B76]"></i> Kelola Anggaran
+                    </a>
+                    <a href="{{ route('pengguna.index') }}"
+                        class="flex items-center px-4 py-2.5 text-xs sm:text-sm rounded-xl whitespace-nowrap transition {{ request()->routeIs('pengguna.*') ? 'bg-white text-[#293744] font-bold shadow-sm' : 'text-[#4E5A64] hover:bg-white/60 font-medium' }}">
+                        <i class="fa-solid fa-user-gear w-5 mr-2.5 text-[#606B76]"></i> Kelola Pengguna
+                    </a>
+                    @endif
+
+                    @if(in_array($user->role, ['admin', 'bendahara']))
+                    <a href="{{ route('transactions.index', 'pemasukan') }}"
+                        class="flex items-center px-4 py-2.5 text-xs sm:text-sm rounded-xl whitespace-nowrap transition {{ request()->is('transaksi/pemasukan*') ? 'bg-white text-[#293744] font-bold shadow-sm' : 'text-[#4E5A64] hover:bg-white/60 font-medium' }}">
+                        <i class="fa-solid fa-arrow-trend-up w-5 mr-2.5 text-[#606B76]"></i> Arus Pemasukan
+                    </a>
+                    <a href="{{ route('transactions.index', 'pengeluaran') }}"
+                        class="flex items-center px-4 py-2.5 text-xs sm:text-sm rounded-xl whitespace-nowrap transition {{ request()->is('transaksi/pengeluaran*') ? 'bg-white text-[#293744] font-bold shadow-sm' : 'text-[#4E5A64] hover:bg-white/60 font-medium' }}">
+                        <i class="fa-solid fa-arrow-trend-down w-5 mr-2.5 text-[#606B76]"></i> Arus Pengeluaran
+                    </a>
+                    <a href="{{ route('uploads.index') }}"
+                        class="flex items-center px-4 py-2.5 text-xs sm:text-sm rounded-xl whitespace-nowrap transition {{ request()->routeIs('uploads.*') ? 'bg-white text-[#293744] font-bold shadow-sm' : 'text-[#4E5A64] hover:bg-white/60 font-medium' }}">
+                        <i class="fa-solid fa-file-arrow-up w-5 mr-2.5 text-[#606B76]"></i> Upload File Keuangan
+                    </a>
+                    @endif
+
+                    <a href="{{ route('reports.index') }}"
+                        class="flex items-center px-4 py-2.5 text-xs sm:text-sm rounded-xl whitespace-nowrap transition {{ request()->routeIs('reports.*') ? 'bg-white text-[#293744] font-bold shadow-sm' : 'text-[#4E5A64] hover:bg-white/60 font-medium' }}">
+                        <i class="fa-solid fa-file-lines w-5 mr-2.5 text-[#606B76]"></i> Laporan
+                    </a>
+
+                    <a href="{{ route('profile.index') }}"
+                        class="flex items-center px-4 py-2.5 text-xs sm:text-sm rounded-xl whitespace-nowrap transition {{ request()->routeIs('profile.*') ? 'bg-white text-[#293744] font-bold shadow-sm' : 'text-[#4E5A64] hover:bg-white/60 font-medium' }}">
+                        <i class="fa-regular fa-id-badge w-5 mr-2.5 text-[#606B76]"></i> Profile
                     </a>
                 </nav>
             </div>
 
-            <div class="sidebar-footer">
-                <div class="sidebar-user">
-                    <span class="sidebar-avatar">{{ $userInitial }}</span>
-                    <span class="sidebar-user-copy">
-                        <strong>{{ $user->name }}</strong>
-                        <small>{{ $roleLabel }}</small>
-                    </span>
-                </div>
+            <!-- Tombol Keluar di Bawah Sidebar -->
+            <div class="p-3 border-t border-[#CFD6DF]/70 hidden md:block">
                 <form action="{{ route('logout') }}" method="POST">
                     @csrf
-                    <button type="submit" class="sidebar-logout">
-                        <i class="fa-solid fa-arrow-right-from-bracket"></i>
-                        <span>Keluar dari sistem</span>
+                    <button type="submit" class="w-full flex items-center px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#4E5A64] hover:bg-white/70 rounded-xl transition">
+                        <i class="fa-solid fa-right-from-bracket w-5 mr-2.5 text-[#606B76]"></i> Keluar
                     </button>
                 </form>
-                <div class="sidebar-version">ST. MARTINUS SELOREJO <span>•</span> KEUANGAN</div>
             </div>
         </aside>
 
-        <div class="app-workspace">
-            <header class="app-topbar">
-                <div class="topbar-context">
-                    <span class="topbar-kicker">GEREJA ST. MARTINUS SELOREJO</span>
-                    <span class="topbar-caption">Pengelolaan keuangan stasi</span>
+        <!-- Area Konten Kanan -->
+        <div class="flex-1 flex flex-col min-w-0">
+            <!-- Header Putih Atas Identik Mockup -->
+            <header class="bg-white border-b border-[#E1E5EC] px-6 py-4 flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <img src="{{ route('app.logo') }}" alt="Logo St. Martinus" class="w-8 h-8 object-contain hidden sm:block">
+                    <div>
+                        <div class="text-sm sm:text-base font-bold text-[#293744] leading-tight">Sistem Informasi Keuangan</div>
+                        <div class="text-xs font-medium text-[#606B76]">Gereja St. Martinus Selorejo</div>
+                    </div>
                 </div>
-                <a href="{{ route('profile.index') }}" class="topbar-account">
-                    <span class="topbar-account-copy">
-                        <strong>{{ $user->name }}</strong>
-                        <small>{{ $roleLabel }}</small>
-                    </span>
-                    <span class="topbar-avatar">{{ $userInitial }}</span>
-                </a>
+
+                <div class="flex items-center space-x-4">
+
+                    <a href="{{ route('profile.index') }}" class="flex items-center space-x-3 hover:opacity-90">
+                        <span class="text-xs sm:text-sm font-semibold text-[#293744]">Hi, {{ $roleLabel }}</span>
+                        <div class="w-9 h-9 rounded-full bg-[#293744] text-white flex items-center justify-center text-sm font-bold shadow-sm">
+                            <i class="fa-solid fa-user"></i>
+                        </div>
+                    </a>
+                </div>
             </header>
 
-            <div class="page-heading">
-                <div class="page-heading-copy">
-                    <div class="page-eyebrow">RUANG KERJA / <span>@yield('page_title', 'Dashboard')</span></div>
-                    <h1>@yield('page_title', 'Dashboard')</h1>
+            <!-- Sub-Header Halaman (#F7F9FA) -->
+            <div class="bg-[#F7F9FA] px-6 pt-5 pb-3 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-bold text-[#293744]">@yield('page_title', 'Dashboard')</h2>
                     @hasSection('page_subtitle')
-                        <p>@yield('page_subtitle')</p>
+                        <p class="text-xs text-[#606B76] mt-0.5">@yield('page_subtitle')</p>
                     @endif
                 </div>
-                <div class="page-heading-actions">
+                <div>
                     @yield('page_actions')
                 </div>
             </div>
 
-            <main class="app-main">
+            <!-- Konten Utama -->
+            <main class="px-6 pb-8 pt-2 flex-1">
                 @if(session('success'))
-                    <div class="app-alert app-alert-success" role="status">
-                        <span><i class="fa-solid fa-circle-check"></i>{{ session('success') }}</span>
-                        <button type="button" onclick="this.parentElement.remove()" aria-label="Tutup">&times;</button>
-                    </div>
+                <div class="mb-4 bg-[#D8F2E4] border border-emerald-300 px-4 py-3 rounded-xl text-emerald-900 text-xs sm:text-sm flex items-center justify-between">
+                    <span><i class="fa-solid fa-circle-check mr-2"></i>{{ session('success') }}</span>
+                    <button onclick="this.parentElement.remove()" class="font-bold text-lg leading-none">&times;</button>
+                </div>
                 @endif
 
                 @if(session('error'))
-                    <div class="app-alert app-alert-error" role="alert">
-                        <span><i class="fa-solid fa-circle-exclamation"></i>{{ session('error') }}</span>
-                        <button type="button" onclick="this.parentElement.remove()" aria-label="Tutup">&times;</button>
-                    </div>
+                <div class="mb-4 bg-[#FFDADF] border border-[#FD6176] px-4 py-3 rounded-xl text-rose-900 text-xs sm:text-sm flex items-center justify-between">
+                    <span><i class="fa-solid fa-circle-xmark mr-2"></i>{{ session('error') }}</span>
+                    <button onclick="this.parentElement.remove()" class="font-bold text-lg leading-none">&times;</button>
+                </div>
                 @endif
 
                 @if($errors->any())
-                    <div class="app-alert app-alert-error" role="alert">
-                        <span><i class="fa-solid fa-triangle-exclamation"></i>{{ $errors->first() }}</span>
-                        <button type="button" onclick="this.parentElement.remove()" aria-label="Tutup">&times;</button>
-                    </div>
+                <div class="mb-4 bg-[#FFDADF] border border-[#FD6176] px-4 py-3 rounded-xl text-rose-900 text-xs sm:text-sm">
+                    <i class="fa-solid fa-triangle-exclamation mr-2"></i>{{ $errors->first() }}
+                </div>
                 @endif
 
                 @yield('content')
             </main>
-            <footer class="app-footer">
-                <span>© {{ date('Y') }} Gereja St. Martinus Selorejo</span>
-                <span>Sistem Informasi Keuangan</span>
-            </footer>
         </div>
     </div>
 </body>
