@@ -2,56 +2,76 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Category;
 use App\Models\Transaction;
-use Carbon\Carbon;
 use Illuminate\Http\Request;
 
 class DashboardController extends Controller
 {
     public function index(Request $request)
     {
-        $period = $request->input('period', 'bulanan'); // mingguan | bulanan | tahunan
+        $today = now()->startOfDay();
+        $canWrite = in_array($request->user()->role, ['admin', 'bendahara'], true);
+        $categories = $canWrite ? Category::orderBy('name')->get() : collect();
 
-        $totalPemasukan = Transaction::where('type', 'pemasukan')->sum('amount');
-        $totalPengeluaran = Transaction::where('type', 'pengeluaran')->sum('amount');
-        $saldoKas = $totalPemasukan - $totalPengeluaran;
+        // Saldo, kartu ringkasan, dan komposisi mencakup seluruh buku kas.
+        $rows = Transaction::query()
+            ->leftJoin('categories', 'transactions.category_id', '=', 'categories.id')
+            ->selectRaw('transactions.type, categories.name, SUM(transactions.amount) AS nominal, COUNT(*) AS entries')
+            ->groupBy('transactions.type', 'categories.name')->orderByDesc('nominal')->get();
+        $totals = $composition = [];
+        foreach (['pemasukan', 'pengeluaran'] as $type) {
+            $group = $rows->where('type', $type);
+            $totals[$type] = ['amount' => $group->sum('nominal'), 'count' => $group->sum('entries')];
+            $composition[$type] = $group->where('nominal', '>', 0)->map(fn ($row) => [
+                'name' => $row->name ?? 'Tanpa kategori', 'amount' => (float) $row->nominal
+            ])->values();
+        }
+        $saldoKas = $totals['pemasukan']['amount'] - $totals['pengeluaran']['amount'];
+        $recent = Transaction::with('category', 'user')->latest('transaction_date')->latest('id')->limit(5)->get();
+        $dateRange = Transaction::selectRaw('MIN(transaction_date) AS first_date, MAX(transaction_date) AS last_date')->first();
 
-        $labels = [];
-        $incomeSeries = [];
-        $expenseSeries = [];
-
-        if ($period === 'mingguan') {
-            for ($i = 6; $i >= 0; $i--) {
-                $d = Carbon::today()->subDays($i);
-                $labels[] = $d->translatedFormat('d M');
-                $incomeSeries[] = (float) Transaction::where('type', 'pemasukan')->whereDate('transaction_date', $d)->sum('amount');
-                $expenseSeries[] = (float) Transaction::where('type', 'pengeluaran')->whereDate('transaction_date', $d)->sum('amount');
+        // Satu agregasi harian untuk ketiga rentang grafik, termasuk pergantian tahun.
+        $week = $today->copy()->subDays(6);
+        $first = $today->copy()->startOfYear()->subYears(4);
+        $charts = [];
+        foreach ([
+            'mingguan' => [$week, 7, 'day', 'd M', $week->translatedFormat('d M Y').' – '.$today->translatedFormat('d M Y')],
+            'bulanan' => [$today->copy()->startOfYear(), 12, 'month', 'M', (string) $today->year],
+            'tahunan' => [$first, 5, 'year', 'Y', $first->year.' – '.$today->year],
+        ] as $key => [$start, $count, $unit, $format, $range]) {
+            $labels = [];
+            for ($i = 0; $i < $count; $i++) {
+                $labels[] = $start->copy()->addUnit($unit, $i)->translatedFormat($format);
             }
-        } elseif ($period === 'tahunan') {
-            $currentYear = now()->year;
-            for ($y = $currentYear - 4; $y <= $currentYear; $y++) {
-                $labels[] = (string) $y;
-                $incomeSeries[] = (float) Transaction::where('type', 'pemasukan')->whereYear('transaction_date', $y)->sum('amount');
-                $expenseSeries[] = (float) Transaction::where('type', 'pengeluaran')->whereYear('transaction_date', $y)->sum('amount');
+            $charts[$key] = [
+                'labels' => $labels, 'range' => $range,
+                'pemasukan' => array_fill(0, $count, 0), 'pengeluaran' => array_fill(0, $count, 0),
+            ];
+        }
+        $series = Transaction::whereBetween('transaction_date', [
+            $first->toDateString(), $today->copy()->endOfYear()->toDateString()
+        ])->selectRaw('type, transaction_date, SUM(amount) AS nominal')->groupBy('type', 'transaction_date')->get();
+        foreach ($series as $item) {
+            $d = \Carbon\Carbon::parse($item->transaction_date);
+            if (!isset($totals[$item->type])) {
+                continue;
             }
-        } else {
-            $year = now()->year;
-            $months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-            for ($m = 1; $m <= 12; $m++) {
-                $labels[] = $months[$m - 1];
-                $incomeSeries[] = (float) Transaction::where('type', 'pemasukan')->whereYear('transaction_date', $year)->whereMonth('transaction_date', $m)->sum('amount');
-                $expenseSeries[] = (float) Transaction::where('type', 'pengeluaran')->whereYear('transaction_date', $year)->whereMonth('transaction_date', $m)->sum('amount');
+            $charts['tahunan'][$item->type][$d->year - $first->year] += $item->nominal;
+            if ($d->year === $today->year) {
+                $charts['bulanan'][$item->type][$d->month - 1] += $item->nominal;
             }
+            if ($d->betweenIncluded($week, $today)) {
+                $charts['mingguan'][$item->type][(int) $week->diffInDays($d)] += $item->nominal;
+            }
+        }
+        $period = $request->query('period');
+        if (!is_string($period) || !isset($charts[$period])) {
+            $period = 'bulanan';
         }
 
         return view('dashboard.index', compact(
-            'totalPemasukan',
-            'totalPengeluaran',
-            'saldoKas',
-            'period',
-            'labels',
-            'incomeSeries',
-            'expenseSeries'
+            'categories', 'canWrite', 'totals', 'saldoKas', 'composition', 'recent', 'dateRange', 'period', 'charts'
         ));
     }
 }

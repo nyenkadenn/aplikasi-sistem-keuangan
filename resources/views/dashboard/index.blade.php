@@ -1,135 +1,122 @@
 @extends('layouts.app')
+@section('page_title', 'Ringkasan keuangan')
 
-@php
-    $roleTitle = auth()->user()->role === 'admin' ? 'Admin' : (auth()->user()->role === 'bendahara' ? 'Bendahara' : 'Ketua Stasi');
-@endphp
-
-@section('page_title', 'Dashboard')
-@section('page_subtitle', 'Selamat Datang, ' . $roleTitle)
+@section('page_actions')
+    @if($canWrite)
+        <button class="btn primary" data-open="transaction-create"><svg class="icon"><use href="#i-Plus"/></svg>Catat transaksi</button>
+    @else
+        <a class="btn primary" href="{{ route('reports.index') }}"><svg class="icon"><use href="#i-FileText"/></svg>Buka laporan</a>
+    @endif
+@endsection
 
 @section('content')
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-
-<div class="bg-[#E6EFF3] rounded-2xl p-6 sm:p-8 shadow-sm border border-[#D4DEE2] space-y-8">
-    <!-- 2 Kartu Utama Identik Mockup: Pemasukan (#D8F2E4) & Pengeluaran (#FFDADF) -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-10 max-w-4xl mx-auto">
-        <!-- Kartu Pemasukan -->
-        <div class="rounded-2xl overflow-hidden shadow-sm border border-[#CBE5D8] bg-white">
-            <div class="px-5 py-3 bg-white flex items-center justify-between border-b border-slate-100">
-                <div class="flex items-center space-x-2.5">
-                    <i class="fa-solid fa-arrow-up text-emerald-600 text-sm"></i>
-                    <span class="font-bold text-sm text-[#293744]">Pemasukan</span>
+<div class="dashboard stack">
+    <section class="totals" aria-label="Ringkasan seluruh periode">
+        <article class="metric balance">
+            <div class="metric-head">
+                <svg class="icon"><use href="#i-Wallet"/></svg>Saldo kas
+                <button type="button" id="hide-amounts" aria-label="Sembunyikan nominal" title="Sembunyikan nominal" aria-pressed="false" class="icon-btn">
+                    <svg class="icon"><use href="#i-Eye"/></svg>
+                </button>
+            </div>
+            <strong class="amount" data-money>Rp {{ number_format($saldoKas, 0, ',', '.') }}</strong>
+            <div class="metric-foot">Seluruh periode</div>
+        </article>
+        @foreach(['pemasukan', 'pengeluaran'] as $type)
+            <article class="metric panel {{ $type }}">
+                <div class="metric-head">
+                    <span class="type-icon"><svg class="icon"><use href="#i-{{ $type === 'pemasukan' ? 'ArrowDownLeft' : 'ArrowUpRight' }}"/></svg></span>
+                    <span><span class="total-prefix">Total </span>{{ $type }}</span>
                 </div>
-                <span class="text-[11px] font-semibold text-[#606B76]">Kas Masuk</span>
-            </div>
-            <div class="px-6 py-6 bg-[#D8F2E4] flex items-center justify-between">
-                <span class="text-xl sm:text-2xl font-extrabold text-[#293744]">
-                    Rp {{ number_format($totalPemasukan, 0, ',', '.') }}
-                </span>
-                <i class="fa-solid fa-coins text-2xl text-emerald-700/40"></i>
-            </div>
-        </div>
-
-        <!-- Kartu Pengeluaran -->
-        <div class="rounded-2xl overflow-hidden shadow-sm border border-[#F3C5CC] bg-white">
-            <div class="px-5 py-3 bg-[#FD6176] text-white flex items-center justify-between">
-                <div class="flex items-center space-x-2.5">
-                    <i class="fa-solid fa-arrow-down text-white text-sm"></i>
-                    <span class="font-bold text-sm">Pengeluaran</span>
+                <strong class="amount" data-money>Rp {{ number_format($totals[$type]['amount'], 0, ',', '.') }}</strong>
+                <div class="metric-foot">{{ number_format($totals[$type]['count'], 0, ',', '.') }} transaksi
+                    <svg class="sparkline" data-spark="{{ $type }}" role="img" aria-label="Tren {{ $type }} bulanan tahun ini"></svg>
                 </div>
-                <span class="text-[11px] font-semibold text-white/90">Kas Keluar</span>
+            </article>
+        @endforeach
+    </section>
+    <section class="visuals" aria-label="Grafik kas">
+        <article class="panel flow">
+            <div class="panel-head">
+                <h2>Arus kas</h2>
+                <div class="switch" aria-label="Periode grafik">
+                    @foreach(['mingguan','bulanan','tahunan'] as $p)
+                    <a data-period="{{ $p }}" @if($p === $period) aria-current="true" @endif href="{{ route('dashboard', ['period' => $p]) }}">{{ ucfirst($p) }}</a>
+                    @endforeach
+                </div>
             </div>
-            <div class="px-6 py-6 bg-[#FFDADF] flex items-center justify-between">
-                <span class="text-xl sm:text-2xl font-extrabold text-[#293744]">
-                    Rp {{ number_format($totalPengeluaran, 0, ',', '.') }}
-                </span>
-                <i class="fa-solid fa-hand-holding-dollar text-2xl text-[#FD4760]/40"></i>
+            <div class="graph-info">
+                <span><i class="swatch pemasukan"></i>Pemasukan</span>
+                <span><i class="swatch pengeluaran"></i>Pengeluaran</span>
+                <span id="chart-range">{{ $charts[$period]['range'] }}</span>
             </div>
-        </div>
-    </div>
-
-    <!-- Grafik Gelombang Area (Smooth Wave Chart) Identik Mockup -->
-    <div class="bg-white/70 rounded-2xl p-4 sm:p-6 border border-[#D4DEE2]">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <div class="text-xs font-bold text-[#4E5A64]">
-                Grafik Arus Kas ({{ ucfirst($period) }})
+            <div class="plot" id="plot">
+                <svg id="flow-chart" role="img" aria-label="Grafik pemasukan dan pengeluaran"></svg>
+                <div class="plot-hint" hidden></div>
+                <div class="plot-empty" hidden>Belum ada transaksi pada periode ini.</div>
             </div>
-            <div class="text-xs font-bold text-[#293744] bg-white px-3 py-1 rounded-lg border border-[#D8DCDF]">
-                Saldo Bersih: Rp {{ number_format($saldoKas, 0, ',', '.') }}
+        </article>
+        <article class="panel breakdown">
+            <div class="panel-head">
+                <h2>Komposisi kas</h2>
+                <label class="compact-select">
+                    <select aria-label="Jenis komposisi kas" id="chart-type">
+                        <option value="pengeluaran">Pengeluaran</option>
+                        <option value="pemasukan">Pemasukan</option>
+                    </select>
+                </label>
             </div>
+            <div class="composition" aria-live="polite">
+                <button class="donut" type="button" data-open="composition-detail" aria-label="Lihat nominal setiap kategori">
+                    <svg viewBox="0 0 160 160" id="ring" aria-hidden="true"></svg>
+                    <span class="ring-center"><small>Total</small><strong data-money id="ring-total"></strong></span>
+                </button>
+                <button type="button" class="legend" data-open="composition-detail" title="Lihat semua kategori" id="legend"></button>
+            </div>
+        </article>
+    </section>
+    <section class="panel records">
+        <div class="panel-head">
+            <h2>Transaksi terbaru</h2>
+            <a class="text-link" href="{{ route('reports.index', ['start_date' => $dateRange->first_date, 'end_date' => $dateRange->last_date]) }}">Lihat semua</a>
         </div>
-
-        <div class="h-64 sm:h-72">
-            <canvas id="kasWaveChart"></canvas>
+        <div class="table-scroll">
+            <table class="latest">
+                <thead><tr><th>Transaksi</th><th>Kategori</th><th>Tanggal</th><th>Jenis</th><th class="num">Nominal</th></tr></thead>
+                <tbody>
+                    @forelse($recent as $trx)
+                    <tr class="{{ $trx->type }}">
+                        <td><div class="row-title">
+                            <span class="type-icon"><svg class="icon"><use href="#i-{{ $trx->type === 'pemasukan' ? 'ArrowDownLeft' : 'ArrowUpRight' }}"/></svg></span>
+                            <span>{{ $trx->description }}<small>{{ \Carbon\Carbon::parse($trx->transaction_date)->translatedFormat('j M Y') }}</small></span>
+                        </div></td>
+                        <td>{{ $trx->category->name ?? 'Tanpa kategori' }}</td>
+                        <td class="nowrap">{{ \Carbon\Carbon::parse($trx->transaction_date)->translatedFormat('j M Y') }}</td>
+                        <td><span class="badge">{{ ucfirst($trx->type) }}</span></td>
+                        <td class="num sum" data-money>{{ $trx->type === 'pemasukan' ? '+' : '−' }}Rp {{ number_format($trx->amount, 0, ',', '.') }}</td>
+                    </tr>
+                    @empty
+                    <tr><td colspan="5" class="empty">Belum ada transaksi tercatat.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
         </div>
-
-        <!-- Tab Periode Identik Mockup: Mingguan | Bulanan | Tahunan -->
-        <div class="mt-5 flex items-center justify-around max-w-xl mx-auto text-xs sm:text-sm font-bold">
-            <a href="{{ route('dashboard', ['period' => 'mingguan']) }}"
-                class="px-5 py-1.5 rounded-full transition {{ $period === 'mingguan' ? 'bg-[#D4DEE2] text-[#293744] shadow-inner' : 'text-[#606B76] hover:bg-white/80' }}">
-                Mingguan
-            </a>
-            <a href="{{ route('dashboard', ['period' => 'bulanan']) }}"
-                class="px-5 py-1.5 rounded-full transition {{ $period === 'bulanan' ? 'bg-[#D4DEE2] text-[#293744] shadow-inner' : 'text-[#606B76] hover:bg-white/80' }}">
-                Bulanan
-            </a>
-            <a href="{{ route('dashboard', ['period' => 'tahunan']) }}"
-                class="px-5 py-1.5 rounded-full transition {{ $period === 'tahunan' ? 'bg-[#D4DEE2] text-[#293744] shadow-inner' : 'text-[#606B76] hover:bg-white/80' }}">
-                Tahunan
-            </a>
-        </div>
-    </div>
+    </section>
 </div>
-
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    const ctx = document.getElementById('kasWaveChart').getContext('2d');
-    new Chart(ctx, {
-        type: 'line',
-        data: {
-            labels: @json($labels),
-            datasets: [
-                {
-                    label: 'Pemasukan',
-                    data: @json($incomeSeries),
-                    borderColor: '#2EAD7B',
-                    backgroundColor: 'rgba(182, 232, 207, 0.6)',
-                    borderWidth: 2.5,
-                    fill: true,
-                    tension: 0.45,
-                    pointRadius: 3
-                },
-                {
-                    label: 'Pengeluaran',
-                    data: @json($expenseSeries),
-                    borderColor: '#FD4760',
-                    backgroundColor: 'rgba(253, 97, 118, 0.35)',
-                    borderWidth: 2.5,
-                    fill: true,
-                    tension: 0.45,
-                    pointRadius: 3
-                }
-            ]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { position: 'top', labels: { boxWidth: 14, font: { size: 11, weight: 'bold' } } }
-            },
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    grid: { color: 'rgba(41, 55, 68, 0.06)' },
-                    ticks: { font: { size: 11 } }
-                },
-                x: {
-                    grid: { display: false },
-                    ticks: { font: { size: 11, weight: '600' } }
-                }
-            }
-        }
-    });
-});
-</script>
+<dialog id="composition-detail" aria-labelledby="composition-heading">
+    <div class="dialog-head">
+        <h2 id="composition-heading">Rincian per kategori</h2>
+        @include('partials.close')
+    </div>
+    <div class="dialog-body">
+        <p class="muted">Seluruh periode</p>
+        <div id="composition-list"></div>
+    </div>
+</dialog>
+@if($canWrite)
+    @include('partials.transaction', ['quick' => true, 'editing' => false])
+@endif
+@php $chartData = compact('charts', 'composition'); @endphp
+<script id="chart-data" type="application/json">@json($chartData)</script>
+<script defer src="{{ route('martinus.asset', 'charts.js') }}"></script>
 @endsection

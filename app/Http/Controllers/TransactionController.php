@@ -15,8 +15,11 @@ class TransactionController extends Controller
 
         $query = Transaction::with('category', 'user')->where('type', $type);
 
-        if ($request->filled('start_date') && $request->filled('end_date')) {
-            $query->whereBetween('transaction_date', [$request->start_date, $request->end_date]);
+        if ($request->filled('start_date')) {
+            $query->whereDate('transaction_date', '>=', $request->start_date);
+        }
+        if ($request->filled('end_date')) {
+            $query->whereDate('transaction_date', '<=', $request->end_date);
         }
 
         if ($request->filled('category_id')) {
@@ -29,7 +32,7 @@ class TransactionController extends Controller
         }
 
         $totalNominal = (clone $query)->sum('amount');
-        $transactions = $query->latest('transaction_date')->paginate(10);
+        $transactions = $query->latest('transaction_date')->latest('id')->paginate(10);
         $categories = Category::where('type', $type)->orderBy('name')->get();
 
         return view('transactions.index', compact('transactions', 'categories', 'type', 'totalNominal'));

@@ -4,47 +4,59 @@
     <meta charset="UTF-8">
     <title>Laporan Kas Stasi - Gereja St. Martinus Selorejo</title>
     <link rel="icon" type="image/png" href="{{ route('app.favicon') }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <style>
-        body { font-family: 'Times New Roman', Times, serif; font-size: 11pt; color: #111; margin: 24px; }
-        .kop-wrapper { display: flex; align-items: center; justify-content: center; border-bottom: 3px double #000; padding-bottom: 12px; margin-bottom: 18px; }
-        .kop-logo { width: 80px; height: 80px; object-fit: contain; margin-right: 18px; }
-        .kop-text { text-align: center; }
-        .kop-text h2 { margin: 0; font-size: 15pt; text-transform: uppercase; font-weight: bold; letter-spacing: 0.5px; }
-        .kop-text .sub { margin: 2px 0; font-size: 10.5pt; }
-        .judul-laporan { text-align: center; margin: 14px 0; }
-        .judul-laporan h3 { margin: 0; font-size: 12.5pt; text-transform: uppercase; text-decoration: underline; }
-        .judul-laporan p { margin: 4px 0 0; font-size: 10pt; }
-        table.data-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-        table.data-table th, table.data-table td { border: 1px solid #222; padding: 6px 8px; font-size: 9.5pt; }
-        table.data-table th { background-color: #E1E5EC; font-weight: bold; }
-        .text-right { text-align: right; }
-        .text-center { text-align: center; }
-        .ttd-table { width: 100%; margin-top: 44px; border: none; }
-        .ttd-table td { border: none; text-align: center; width: 50%; font-size: 10.5pt; vertical-align: top; }
+        @page { size: A4 landscape; margin: 13mm; }
+        * { box-sizing: border-box; }
+        body { color: #212126; background: #f7f6f5; font: 10pt/1.42 Arial, sans-serif; margin: 0; }
+        .paper { margin: 20px auto; max-width: 1160px; min-width: 950px; padding: 32px; background: white; }
+        .no-print { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 16px auto; }
+        button { border: 1px solid #dedad8; background:white; padding: 11px 18px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+        button:first-child { background: #78263b; color: white; border-color: #78263b; }
+        .kop-wrapper { display:flex; justify-content:center; align-items:center; gap:20px; border-bottom:3px double #6c2638; padding-bottom:14px; }
+        .kop-logo { height:84px; width:84px; }
+        .kop-text,.judul-laporan,.text-center { text-align:center; }
+        .kop-text h2 { font: bold 16pt Georgia, serif; color:#622235; margin:0 0 4px; }
+        .kop-text .sub { margin:3px 0; }
+        .judul-laporan { margin:18px auto; }
+        .judul-laporan h3 { font-size:13pt; margin:0; }
+        .judul-laporan p { margin:4px auto; }
+        table { width:100%; border-collapse: collapse; font-size: 9pt; font-variant-numeric: tabular-nums; }
+        .data-table th,.data-table td { border:1px solid #c6c2c3; padding:6px 7px; overflow-wrap:anywhere; }
+        .data-table th { background:#f6f2f1; }
+        tr,.ttd-table,.kop-wrapper { break-inside:avoid; }
+        .text-right { text-align:right; }
+        .ttd-table { margin-top:32px; text-align:center; font-size:10pt; }
+        .ttd-table td { width:50%; vertical-align:top; }
+        tfoot { display:table-row-group; }
         @media print {
-            .no-print { display: none; }
-            body { margin: 0; }
+            .no-print { display:none; }
+            body { background:white; }
+            .paper { margin:0; padding:0; min-width:0; max-width:none; }
         }
     </style>
 </head>
 <body onload="window.print()">
-    <div class="no-print" style="margin-bottom: 15px;">
-        <button onclick="window.print()" style="padding: 6px 14px; cursor: pointer; font-weight: bold;">Cetak / Simpan PDF</button>
-        <button onclick="window.close()" style="padding: 6px 14px; cursor: pointer;">Tutup</button>
+    <div class="no-print">
+        <button onclick="window.print()">Cetak atau simpan PDF</button>
+        <button onclick="window.close()">Tutup</button>
     </div>
-
+    <main class="paper">
     <div class="kop-wrapper">
         <img src="{{ route('app.logo') }}" alt="Logo Gereja St. Martinus" class="kop-logo">
         <div class="kop-text">
             <h2>Gereja Katolik St. Martinus Selorejo</h2>
             <div class="sub"><em>Beriman &bull; Berbagi &bull; Mengasihi</em></div>
-            <div class="sub">Stasi Selorejo — Sistem Informasi Pengelolaan Keuangan Kas</div>
+            <div class="sub">Sistem Informasi Keuangan</div>
         </div>
     </div>
 
     <div class="judul-laporan">
         <h3>Laporan Rekapitulasi Kas Gereja</h3>
-        <p>Periode: {{ \Carbon\Carbon::parse($startDate)->translatedFormat('d F Y') }} s/d {{ \Carbon\Carbon::parse($endDate)->translatedFormat('d F Y') }}</p>
+        <p>{{ \Carbon\Carbon::parse($startDate)->translatedFormat('d F Y') }} sampai {{ \Carbon\Carbon::parse($endDate)->translatedFormat('d F Y') }}</p>
+        @if(in_array(request('type'), ['pemasukan','pengeluaran']))
+            <p>Hanya {{ request('type') }}</p>
+        @endif
     </div>
 
     <table class="data-table">
@@ -82,7 +94,7 @@
         </tbody>
         <tfoot>
             <tr>
-                <th colspan="4" class="text-right">Total Arus Kas Periode:</th>
+                <th colspan="4" class="text-right">Total periode</th>
                 <th class="text-right">Rp {{ number_format($totalPemasukan, 0, ',', '.') }}</th>
                 <th class="text-right">Rp {{ number_format($totalPengeluaran, 0, ',', '.') }}</th>
                 <th class="text-right">Rp {{ number_format($saldo, 0, ',', '.') }}</th>
@@ -102,5 +114,6 @@
             </td>
         </tr>
     </table>
+    </main>
 </body>
 </html>

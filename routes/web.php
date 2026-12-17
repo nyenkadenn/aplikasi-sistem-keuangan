@@ -11,6 +11,21 @@ use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
+// Aset lokal ketika seluruh permintaan Vercel diarahkan ke Laravel.
+Route::get('/martinus/{file}', function (string $file) {
+    $types = [
+        'app.css' => 'text/css', 'app.js' => 'application/javascript',
+        'charts.js' => 'application/javascript', 'xlsx.full.min.js' => 'application/javascript',
+        'upload.js' => 'application/javascript', 'selorejo.svg' => 'image/svg+xml',
+        'dm-sans.woff2' => 'font/woff2', 'lora.woff2' => 'font/woff2',
+    ];
+    abort_unless(isset($types[$file]), 404);
+    return response()->file(public_path('martinus/'.$file), [
+        'Content-Type' => $types[$file],
+        'Cache-Control' => 'public, max-age=3600',
+    ]);
+})->name('martinus.asset');
+
 // Route aset logo & favicon agar tetap tampil di Vercel Serverless maupun Localhost
 Route::get('/images/logo-st-martinus.png', function () {
     $path = public_path('images/logo-st-martinus.png');

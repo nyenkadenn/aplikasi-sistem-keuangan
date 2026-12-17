@@ -98,7 +98,10 @@ class ReportController extends Controller
 
         $transactions = Transaction::with(['category', 'user'])
             ->whereBetween('transaction_date', [$startDate, $endDate])
+            ->when(in_array($request->input('type'), ['pemasukan', 'pengeluaran'], true),
+                fn ($query) => $query->where('type', $request->input('type')))
             ->orderBy('transaction_date', 'asc')
+            ->orderBy('id', 'asc')
             ->get();
 
         $filename = 'laporan_kas_st_martinus_' . $startDate . '_sd_' . $endDate . '.csv';

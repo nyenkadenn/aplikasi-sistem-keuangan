@@ -1,3 +1,9 @@
+Pembaruan desain St. Martinus Selorejo
+
+Baca docs/DESAIN-BARU.md sebelum menerapkan pembaruan. Proyek lama memuat jalur login bawaan dan konfigurasi debug aktif. Tinjau juga dependensi Laravel sebelum penggunaan produksi. Basis data yang sudah berisi transaksi tidak perlu diinisialisasi ulang.
+
+Dokumentasi asal proyek
+
 PANDUAN DEPLOY FIX VERCEL + SUPABASE (SI KEUANGAN GEREJA ST. MARTINUS)
 ========================================================================
 Konfigurasi Host & Username Supabase Anda SUDAH DISETEL OTOMATIS di dalam:

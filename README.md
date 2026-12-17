@@ -1,3 +1,9 @@
+Pembaruan desain St. Martinus Selorejo
+
+Baca docs/DESAIN-BARU.md sebelum menerapkan pembaruan. Proyek lama memuat jalur login bawaan dan konfigurasi debug aktif. Tinjau juga dependensi Laravel sebelum penggunaan produksi. Basis data yang sudah berisi transaksi tidak perlu diinisialisasi ulang.
+
+Dokumentasi asal proyek
+
 # Sistem Informasi Keuangan — Gereja St. Martinus Selorejo
 
 Aplikasi berbasis web (Laravel 10 + PostgreSQL Supabase + Vercel Serverless) untuk pengelolaan kas masuk, kas keluar, Rencana Anggaran Biaya (RAB), pembacaan/impor file keuangan (Excel/CSV/JSON), serta pelaporan kas Gereja Katolik St. Martinus Selorejo.

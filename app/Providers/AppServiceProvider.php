@@ -12,6 +12,7 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        \Carbon\Carbon::setLocale(app()->getLocale());
         Schema::defaultStringLength(191);
         if ($this->app->environment('production')) {
             URL::forceScheme('https');
