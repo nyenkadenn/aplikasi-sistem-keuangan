@@ -183,6 +183,9 @@ textarea{resize:vertical;min-height:78px}
 input:not([type=hidden]):focus,select:focus,textarea:focus{border-color:var(--wine);outline:0;box-shadow:0 0 0 3px #8e1f2a1c}
 .field{display:flex;min-width:0;flex-direction:column;gap:7px;font-size:.88rem;color:#4c474c;font-weight:590}
 .form-stack{display:grid;gap:18px}
+.field-note{margin:-11px 0 0;font-size:.86rem;line-height:1.4;color:var(--muted)}
+.field-note.error{color:#a12626;font-weight:560}
+:is(input,select,textarea)[aria-invalid=true]:not([type=hidden]){border-color:#b83232;box-shadow:0 0 0 1px #b83232}
 .password-box{position:relative;display:block}
 .password-box input:not([type=hidden]){padding-right:48px}
 .password-box button{position:absolute;right:6px;top:50%;transform:translateY(-50%)}

@@ -1,0 +1,58 @@
+<?php
+
+return [
+    'required' => ':Attribute wajib diisi.',
+    'string' => ':Attribute harus berupa teks.',
+    'numeric' => ':Attribute harus berupa angka.',
+    'integer' => ':Attribute harus berupa angka bulat.',
+    'digits' => ':Attribute harus terdiri dari :digits angka.',
+    'date' => ':Attribute bukan tanggal yang benar.',
+    'after_or_equal' => ':Attribute harus sama atau setelah :date.',
+    'email' => ':Attribute belum benar. Contoh: nama@gereja.org.',
+    'unique' => ':Attribute sudah dipakai. Gunakan yang lain.',
+    'exists' => ':Attribute yang dipilih tidak tersedia.',
+    'in' => ':Attribute yang dipilih tidak tersedia.',
+    'confirmed' => 'Konfirmasi :attribute tidak sama.',
+    'file' => ':Attribute harus berupa file.',
+    'mimes' => ':Attribute harus berupa file :values.',
+    'uploaded' => ':Attribute gagal diunggah. Coba file yang lebih kecil.',
+    'min' => [
+        'array' => ':Attribute minimal :min pilihan.',
+        'file' => ':Attribute minimal :min KB.',
+        'numeric' => ':Attribute minimal :min.',
+        'string' => ':Attribute minimal :min karakter.',
+    ],
+    'max' => [
+        'array' => ':Attribute maksimal :max pilihan.',
+        'file' => ':Attribute maksimal :max KB.',
+        'numeric' => ':Attribute terlalu besar.',
+        'string' => ':Attribute maksimal :max karakter.',
+    ],
+
+    'custom' => [
+        'proof_file' => ['max' => 'Bukti transaksi maksimal 2 MB.', 'mimes' => 'Bukti transaksi harus berupa JPG, PNG, atau PDF.'],
+        'financial_file' => ['max' => 'File keuangan maksimal 10 MB.'],
+    ],
+
+    'attributes' => [
+        'allocated_amount' => 'nilai anggaran',
+        'amount' => 'nominal',
+        'category_id' => 'kategori',
+        'current_password' => 'kata sandi saat ini',
+        'description' => 'keterangan',
+        'email' => 'alamat email',
+        'end_date' => 'tanggal akhir',
+        'financial_file' => 'file keuangan',
+        'import_mode' => 'pilihan setelah file dibaca',
+        'name' => 'nama',
+        'notes' => 'catatan',
+        'password' => 'kata sandi',
+        'proof_file' => 'bukti transaksi',
+        'role' => 'peran',
+        'start_date' => 'tanggal awal',
+        'transaction_date' => 'tanggal transaksi',
+        'type' => 'jenis transaksi',
+        'username' => 'nama pengguna',
+        'year' => 'tahun',
+    ],
+];

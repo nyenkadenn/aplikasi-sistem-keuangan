@@ -80,7 +80,7 @@
             </select>
         </label>
         <label class="field">Nilai anggaran (Rp)<input type="number" name="allocated_amount" min="0" step="0.01" required></label>
-        <label class="field">Catatan (opsional)<textarea name="notes" rows="2"></textarea></label>
+        <label class="field">Catatan (opsional)<textarea name="notes" rows="2" maxlength="500"></textarea></label>
         @include('partials.submit', ['submit' => 'Simpan anggaran'])
     </form>
 </dialog>

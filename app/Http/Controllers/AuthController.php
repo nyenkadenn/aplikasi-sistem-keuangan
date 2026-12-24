@@ -62,7 +62,7 @@ class AuthController extends Controller
         }
 
         return back()->withErrors([
-            'username' => 'Kombinasi Username dan Password tidak terdaftar.',
+            'username' => 'Nama pengguna atau kata sandi salah.',
         ])->onlyInput('username');
     }
 

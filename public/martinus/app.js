@@ -37,6 +37,31 @@
             }
         });
     }
+    // Pesan per kolom. Tampil di bawah kolom dan hilang saat isinya diperbaiki.
+    const clearNote = input => {
+        const note = input.id && document.getElementById(input.id + '-note');
+        if (!note) return;
+        note.remove();
+        input.removeAttribute('aria-invalid');
+        input.removeAttribute('aria-describedby');
+    };
+    const clearNotes = form => [...form.elements].forEach(clearNote);
+    const addNote = (input, text, isError) => {
+        const form = input.form;
+        input.id = input.id || (form.closest('dialog')?.id || 'form' + [...document.forms].indexOf(form)) + '-' + input.name;
+        clearNote(input);
+        const note = document.createElement('p');
+        note.id = input.id + '-note';
+        note.className = 'field-note' + (isError ? ' error' : '');
+        note.textContent = text;
+        input.closest('.field').after(note);
+        input.setAttribute('aria-describedby', note.id);
+        if (isError) input.setAttribute('aria-invalid', 'true');
+    };
+    ['input', 'change'].forEach(type => document.addEventListener(type, e => {
+        if (e.target.form) clearNote(e.target);
+    }));
+
     document.addEventListener('click', e => {
         all('[data-menu][open]').forEach(el => { if (!el.contains(e.target)) el.open = false; });
         const btn = e.target.closest('button');
@@ -57,6 +82,7 @@
             const dialog = document.getElementById(btn.dataset.edit);
             const form = $('form', dialog);
             form.reset();
+            clearNotes(form);
             form.action = btn.dataset.url;
             for (const [key,value] of Object.entries(JSON.parse(btn.dataset.fields))) {
                 if (form.elements.namedItem(key)) form.elements.namedItem(key).value = value ?? '';
@@ -69,9 +95,59 @@
             all('[data-type]', form).forEach(el => el.setAttribute('aria-pressed', String(el === btn)));
             all('[data-kind]', form).forEach(opt => opt.disabled = opt.hidden = opt.dataset.kind !== btn.dataset.type);
             form.elements.category_id.value = '';
+            clearNote(form.elements.category_id);
             form.action = btn.dataset.url;
         }
     });
+
+    // Catat formulir mana yang dikirim, agar dapat dibuka lagi bila ditolak server.
+    document.addEventListener('submit', e => {
+        const form = e.target;
+        if (!form.matches('form.form-stack[method="post"]')) return;
+        const retype = [...form.elements].filter(el => ['file', 'password'].includes(el.type) && el.value).map(el => el.name);
+        const values = {_form: form.closest('dialog')?.id || '', _url: form.getAttribute('action'), _retype: retype.join()};
+        for (const [name, value] of Object.entries(values)) {
+            let field = form.elements.namedItem(name);
+            if (!field) {
+                field = document.createElement('input');
+                field.type = 'hidden';
+                field.name = name;
+                form.append(field);
+            }
+            field.value = value;
+        }
+    });
+
+    const failed = $('#form-failed');
+    if (failed) {
+        const {errors, old} = JSON.parse(failed.textContent);
+        const dialog = old._form ? document.getElementById(old._form) : null;
+        let form = null;
+        if (dialog) {
+            // Alamat hanya diambil dari tombol yang ada di halaman ini.
+            const edit = all('[data-edit]').find(el => el.dataset.edit === dialog.id && el.dataset.url === old._url);
+            const kind = all('[data-type]', dialog).find(el => el.dataset.url === old._url);
+            if (edit) edit.click();
+            else if (kind) kind.click();
+            if (edit || $('form', dialog).getAttribute('action') === old._url) form = $('form', dialog);
+            if (form && !dialog.open) dialog.showModal();
+        } else if (old._url) {
+            form = all('form.form-stack').find(el => el.getAttribute('action') === old._url) || null;
+        }
+        if (form) {
+            const inputs = [...form.elements].filter(el => el.name && el.type !== 'hidden');
+            const retype = (old._retype || '').split(',');
+            inputs.forEach(el => {
+                const secret = ['file', 'password'].includes(el.type);
+                if (!secret && !el.disabled) el.value = old[el.name] ?? '';
+                if (errors[el.name]) addNote(el, errors[el.name], true);
+                else if (retype.includes(el.name)) addNote(el, el.type === 'file' ? 'Pilih ulang file ini.' : 'Ketik ulang kata sandi ini.', false);
+            });
+            const names = inputs.map(el => el.name);
+            if (Object.keys(errors).every(name => names.includes(name))) $('#form-notice').remove();
+            inputs.find(el => errors[el.name])?.focus();
+        }
+    }
 
     const confirm = $('#confirm');
     if (confirm) all('form[data-confirm]').forEach(form => {
