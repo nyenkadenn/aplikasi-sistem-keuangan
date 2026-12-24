@@ -29,7 +29,7 @@
             <button class="btn primary">Tampilkan</button>
         </form>
     </section>
-    @include('partials.summary', ['in' => $totalPemasukan, 'out' => $totalPengeluaran])
+    @include('partials.summary', ['in' => $totalPemasukan, 'out' => $totalPengeluaran] + ($filtered ? [] : ['opening' => $saldoAwal]))
     <section class="panel records">
         <div class="panel-head">
             <div><h2>Buku kas</h2><p>{{ \Carbon\Carbon::parse($startDate)->translatedFormat('j M Y') }} – {{ \Carbon\Carbon::parse($endDate)->translatedFormat('j M Y') }}</p></div>
@@ -39,7 +39,15 @@
             <table class="responsive ledger">
                 <thead><tr><th>No.</th><th>Tanggal</th><th>Kategori</th><th>Keterangan</th><th class="num">Pemasukan</th><th class="num">Pengeluaran</th><th class="num">Saldo berjalan</th></tr></thead>
                 <tbody>
-                @php $running = 0; @endphp
+                @php $running = $saldoAwal; @endphp
+                @unless($filtered)
+                    <tr>
+                        <td class="row-index"></td>
+                        <td class="nowrap" data-label="Tanggal">{{ \Carbon\Carbon::parse($startDate)->translatedFormat('j M Y') }}</td>
+                        <td class="lead" colspan="4"><strong>Saldo awal (sisa periode sebelumnya)</strong></td>
+                        <td class="num" data-label="Saldo awal"><strong>Rp {{ number_format($saldoAwal, 0, ',', '.') }}</strong></td>
+                    </tr>
+                @endunless
                 @forelse($transactions as $i => $t)
                     @php $running += $t->type === 'pemasukan' ? $t->amount : -$t->amount; @endphp
                     <tr>

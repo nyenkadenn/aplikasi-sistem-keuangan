@@ -37,6 +37,11 @@ class CategoryController extends Controller
             'description' => 'nullable|string|max:255'
         ]);
 
+        // Mengubah jenis akan membuat transaksi/anggaran lama tidak cocok dengan kategorinya.
+        if ($request->type !== $kategori->type && ($kategori->transactions()->exists() || $kategori->budgets()->exists())) {
+            return back()->with('error', 'Jenis kategori tidak dapat diubah karena sudah dipakai transaksi atau anggaran.');
+        }
+
         $kategori->update($request->only('name', 'type', 'description'));
         return back()->with('success', 'Kategori berhasil diperbarui.');
     }

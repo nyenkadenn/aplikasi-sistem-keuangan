@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Budget;
 use App\Models\Category;
 use App\Models\Transaction;
 use Illuminate\Http\Request;
@@ -28,6 +29,8 @@ class DashboardController extends Controller
             ])->values();
         }
         $saldoKas = $totals['pemasukan']['amount'] - $totals['pengeluaran']['amount'];
+        $saldoLalu = Transaction::saldoSebelum($today->copy()->startOfYear()->toDateString());
+        $anggaran = Budget::ringkasan($today->year);
         $recent = Transaction::with('category', 'user')->latest('transaction_date')->latest('id')->limit(5)->get();
         $dateRange = Transaction::selectRaw('MIN(transaction_date) AS first_date, MAX(transaction_date) AS last_date')->first();
 
@@ -71,7 +74,7 @@ class DashboardController extends Controller
         }
 
         return view('dashboard.index', compact(
-            'categories', 'canWrite', 'totals', 'saldoKas', 'composition', 'recent', 'dateRange', 'period', 'charts'
+            'categories', 'canWrite', 'totals', 'saldoKas', 'saldoLalu', 'anggaran', 'composition', 'recent', 'dateRange', 'period', 'charts'
         ));
     }
 }

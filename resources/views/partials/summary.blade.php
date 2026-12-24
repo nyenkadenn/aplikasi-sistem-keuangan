@@ -1,4 +1,10 @@
 <div class="overview panel">
+    @isset($opening)
+    <div>
+        <span><svg class="icon"><use href="#i-Wallet"/></svg>Saldo awal</span>
+        <strong>Rp {{ number_format($opening, 0, ',', '.') }}</strong>
+    </div>
+    @endisset
     <div class="pemasukan">
         <span><svg class="icon"><use href="#i-ArrowDownLeft"/></svg>Pemasukan</span>
         <strong class="sum">Rp {{ number_format($in, 0, ',', '.') }}</strong>
@@ -8,7 +14,7 @@
         <strong class="sum">Rp {{ number_format($out, 0, ',', '.') }}</strong>
     </div>
     <div>
-        <span><svg class="icon"><use href="#i-Wallet"/></svg>Selisih kas</span>
-        <strong>Rp {{ number_format($in - $out, 0, ',', '.') }}</strong>
+        <span><svg class="icon"><use href="#i-Wallet"/></svg>{{ isset($opening) ? 'Saldo akhir' : 'Selisih kas' }}</span>
+        <strong>Rp {{ number_format(($opening ?? 0) + $in - $out, 0, ',', '.') }}</strong>
     </div>
 </div>

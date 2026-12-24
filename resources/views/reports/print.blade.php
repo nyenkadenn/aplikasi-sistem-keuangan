@@ -72,7 +72,13 @@
             </tr>
         </thead>
         <tbody>
-            @php $running = 0; @endphp
+            @php $running = $saldoAwal; @endphp
+            @unless($filtered)
+            <tr>
+                <td colspan="6" class="text-right"><strong>Saldo awal (sisa periode sebelumnya)</strong></td>
+                <td class="text-right"><strong>Rp {{ number_format($saldoAwal, 0, ',', '.') }}</strong></td>
+            </tr>
+            @endunless
             @forelse($transactions as $i => $item)
             @php
                 $running += ($item->type === 'pemasukan' ? $item->amount : -$item->amount);
@@ -94,7 +100,7 @@
         </tbody>
         <tfoot>
             <tr>
-                <th colspan="4" class="text-right">Total periode</th>
+                <th colspan="4" class="text-right">{{ $filtered ? 'Total periode' : 'Total periode dan saldo akhir' }}</th>
                 <th class="text-right">Rp {{ number_format($totalPemasukan, 0, ',', '.') }}</th>
                 <th class="text-right">Rp {{ number_format($totalPengeluaran, 0, ',', '.') }}</th>
                 <th class="text-right">Rp {{ number_format($saldo, 0, ',', '.') }}</th>

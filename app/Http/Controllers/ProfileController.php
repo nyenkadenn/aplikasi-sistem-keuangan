@@ -17,6 +17,7 @@ class ProfileController extends Controller
     {
         $user = auth()->user();
 
+        $request->merge(['username' => strtolower(trim((string) $request->username))]);
         $request->validate([
             'name' => 'required|string|max:100',
             'username' => 'required|string|max:50|unique:users,username,' . $user->id,

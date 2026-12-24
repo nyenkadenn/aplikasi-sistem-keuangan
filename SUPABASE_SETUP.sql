@@ -51,13 +51,14 @@ CREATE TABLE IF NOT EXISTS transactions (
 
 -- 5. Insert Default Users (Password untuk semua akun: password123)
 INSERT INTO users (name, username, email, password, role) VALUES
-('Pastor / Admin Stasi', 'admin', 'admin@stmartinus.org', '$2y$12$K.9X0H2iG/9O6k6O0qZ/6.u6uJ5Q6U6uJ5Q6U6uJ5Q6U6uJ5Q6U6u', 'admin'),
-('Bendahara Stasi Selorejo', 'bendahara', 'bendahara@stmartinus.org', '$2y$12$K.9X0H2iG/9O6k6O0qZ/6.u6uJ5Q6U6uJ5Q6U6uJ5Q6U6uJ5Q6U6u', 'bendahara'),
-('Ketua Dewan Stasi Selorejo', 'ketua', 'ketua@stmartinus.org', '$2y$12$K.9X0H2iG/9O6k6O0qZ/6.u6uJ5Q6U6uJ5Q6U6uJ5Q6U6uJ5Q6U6u', 'ketua_stasi')
+('Pastor / Admin Stasi', 'admin', 'admin@stmartinus.org', '$2y$12$qwByDkAhJkj.iFqg09O6tuyCN0OcdJsBmdQdnKDzRqrlQH6J5HgwC', 'admin'),
+('Bendahara Stasi Selorejo', 'bendahara', 'bendahara@stmartinus.org', '$2y$12$qwByDkAhJkj.iFqg09O6tuyCN0OcdJsBmdQdnKDzRqrlQH6J5HgwC', 'bendahara'),
+('Ketua Dewan Stasi Selorejo', 'ketua', 'ketua@stmartinus.org', '$2y$12$qwByDkAhJkj.iFqg09O6tuyCN0OcdJsBmdQdnKDzRqrlQH6J5HgwC', 'ketua_stasi')
 ON CONFLICT (username) DO NOTHING;
 
 -- 6. Insert Default Categories
-INSERT INTO categories (name, type, description) VALUES
+INSERT INTO categories (name, type, description)
+SELECT * FROM (VALUES
 ('Kolekte I (Mingguan)', 'pemasukan', 'Persembahan kantong kolekte misa utama'),
 ('Kolekte II (Pembangunan)', 'pemasukan', 'Dana khusus pemeliharaan fisik gereja'),
 ('Donasi / Iuran Umat', 'pemasukan', 'Partisipasi bulanan umat lingkungan'),
@@ -65,7 +66,9 @@ INSERT INTO categories (name, type, description) VALUES
 ('Operasional Liturgi & Sakramen', 'pengeluaran', 'Lilin, hosti, anggur misa, bunga altar'),
 ('Listrik, Air & Internet', 'pengeluaran', 'Tagihan utilitas bulanan stasi'),
 ('Pemeliharaan & Kebersihan', 'pengeluaran', 'Alat kebersihan, perbaikan sound system'),
-('Sosial Karitatif Umat', 'pengeluaran', 'Bantuan umat prasejahtera dan duka cita');
+('Sosial Karitatif Umat', 'pengeluaran', 'Bantuan umat prasejahtera dan duka cita')
+) AS bawaan (name, type, description)
+WHERE NOT EXISTS (SELECT 1 FROM categories);
 
 
 -- 7. Tabel Financial Uploads (Fitur Upload & Baca File Keuangan)

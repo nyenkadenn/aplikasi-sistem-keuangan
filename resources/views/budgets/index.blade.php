@@ -6,7 +6,9 @@
 @section('content')
 <div class="stack">
     <section class="panel overview">
-        <div><span>Anggaran {{ $year }}</span><strong>Rp {{ number_format($totalPagu, 0, ',', '.') }}</strong></div>
+        <div><span>Sisa tahun lalu</span><strong>Rp {{ number_format($anggaran['sisa_lalu'], 0, ',', '.') }}</strong></div>
+        <div><span>Anggaran {{ $year }}</span><strong>Rp {{ number_format($anggaran['pagu'], 0, ',', '.') }}</strong></div>
+        <div><span>Sisa anggaran {{ $year }}</span><strong>Rp {{ number_format($anggaran['sisa'], 0, ',', '.') }}</strong></div>
         <div><span>Seluruh pengeluaran {{ $year }}</span><strong>Rp {{ number_format($totalRealisasi, 0, ',', '.') }}</strong></div>
         <form method="get" action="{{ route('anggaran.index') }}" class="actions">
             <label class="field">Tahun anggaran<input class="year" type="number" name="year" value="{{ $year }}" required min="1000" max="9999"></label>
@@ -17,19 +19,24 @@
         <div class="panel-head">
             <div>
                 <h2>Rencana anggaran biaya</h2>
-                <p>Realisasi mencakup seluruh pengeluaran per kategori pada tahun {{ $year }}.</p>
+                <p>Realisasi mencakup seluruh pengeluaran per kategori pada tahun {{ $year }}. Sisa anggaran = sisa tahun lalu + anggaran − realisasi kategori yang dianggarkan.</p>
             </div>
         </div>
         <div class="table-scroll">
             <table class="responsive">
-                <thead><tr><th>Kategori pengeluaran</th><th class="num">Anggaran</th><th class="num">Realisasi kategori</th><th>Catatan</th><th>Aksi</th></tr></thead>
+                <thead><tr><th>Kategori pengeluaran</th><th class="num">Sisa tahun lalu</th><th class="num">Anggaran</th><th class="num">Realisasi kategori</th><th class="num">Sisa anggaran</th><th>Catatan</th><th>Aksi</th></tr></thead>
                 <tbody>
                 @forelse($budgets as $b)
-                    @php $used = $realisasiByCat[$b->category_id] ?? 0; @endphp
+                    @php
+                        $used = $realisasiByCat[$b->category_id] ?? 0;
+                        $carry = $anggaran['sisa_lalu_kategori'][$b->category_id] ?? 0;
+                    @endphp
                     <tr>
                         <td class="lead"><strong>{{ $b->category->name ?? 'Tanpa kategori' }}</strong></td>
+                        <td class="num" data-label="Sisa tahun lalu">Rp {{ number_format($carry, 0, ',', '.') }}</td>
                         <td class="num" data-label="Anggaran">Rp {{ number_format($b->allocated_amount, 0, ',', '.') }}</td>
                         <td class="num" data-label="Realisasi">Rp {{ number_format($used, 0, ',', '.') }}</td>
+                        <td class="num" data-label="Sisa anggaran"><strong>Rp {{ number_format($carry + $b->allocated_amount - $used, 0, ',', '.') }}</strong></td>
                         <td data-label="Catatan">{{ $b->notes ?: 'Tanpa catatan' }}</td>
                         <td class="manage">
                             @include('partials.controls', [
@@ -41,7 +48,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td class="empty" colspan="5">Belum ada anggaran untuk tahun {{ $year }}.</td></tr>
+                    <tr><td class="empty" colspan="7">Belum ada anggaran untuk tahun {{ $year }}.</td></tr>
                 @endforelse
                 </tbody>
             </table>
