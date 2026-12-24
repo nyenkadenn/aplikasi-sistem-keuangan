@@ -79,7 +79,7 @@
             <div><dt>Sisa anggaran {{ $tahun - 1 }}</dt><dd data-money>Rp {{ number_format($anggaran['sisa_lalu'], 0, ',', '.') }}</dd></div>
             <div><dt>Anggaran {{ $tahun }}</dt><dd data-money>Rp {{ number_format($anggaran['pagu'], 0, ',', '.') }}</dd></div>
             <div><dt>Terpakai</dt><dd data-money>Rp {{ number_format($anggaran['realisasi'], 0, ',', '.') }}</dd></div>
-            <div class="total"><dt>Total sisa anggaran</dt><dd data-money>Rp {{ number_format($anggaran['sisa'], 0, ',', '.') }}</dd></div>
+            <div class="total"><dt>Total sisa anggaran</dt><dd data-money>{{ $anggaran['sisa'] < 0 ? '−' : '' }}Rp {{ number_format(abs($anggaran['sisa']), 0, ',', '.') }}</dd></div>
         </dl>
     </section>
     @endif

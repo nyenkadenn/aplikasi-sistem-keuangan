@@ -33,13 +33,14 @@
                     @php
                         $used = $realisasiByCat[$b->category_id] ?? 0;
                         $carry = $anggaran['sisa_lalu_kategori'][$b->category_id] ?? 0;
+                        $left = $carry + $b->allocated_amount - $used;
                     @endphp
                     <tr>
                         <td class="lead"><strong>{{ $b->category->name ?? 'Tanpa kategori' }}</strong></td>
                         <td class="num" data-label="Sisa tahun lalu">Rp {{ number_format($carry, 0, ',', '.') }}</td>
                         <td class="num" data-label="Anggaran">Rp {{ number_format($b->allocated_amount, 0, ',', '.') }}</td>
                         <td class="num" data-label="Terpakai">Rp {{ number_format($used, 0, ',', '.') }}</td>
-                        <td class="num" data-label="Sisa anggaran"><strong class="{{ $carry + $b->allocated_amount < $used ? 'red' : '' }}">Rp {{ number_format($carry + $b->allocated_amount - $used, 0, ',', '.') }}</strong></td>
+                        <td class="num" data-label="Sisa anggaran"><strong class="{{ $left < 0 ? 'red' : '' }}">{{ $left < 0 ? '−' : '' }}Rp {{ number_format(abs($left), 0, ',', '.') }}</strong></td>
                         <td data-label="Catatan">{{ $b->notes ?: '–' }}</td>
                         <td class="manage">
                             @include('partials.controls', [

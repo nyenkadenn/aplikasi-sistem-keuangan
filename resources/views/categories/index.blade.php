@@ -21,7 +21,7 @@
                 <tr>
                     <td class="row-index">{{ $categories->firstItem()+$i }}</td>
                     <td class="lead"><strong>{{ $cat->name }}</strong></td>
-                    <td data-label="Keterangan">{{ $cat->description ?: 'Tidak ada keterangan' }}</td>
+                    <td class="{{ $cat->description ? '' : 'wide-only' }}" data-label="Keterangan">{{ $cat->description ?: '–' }}</td>
                     <td data-label="Jenis"><span class="badge {{ $cat->type }}">{{ ucfirst($cat->type) }}</span></td>
                     <td data-label="Transaksi" class="num">{{ $cat->transactions_count }}<span class="narrow-only"> transaksi</span></td>
                     <td class="manage">

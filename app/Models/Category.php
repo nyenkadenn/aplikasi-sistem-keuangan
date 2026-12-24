@@ -17,4 +17,10 @@ class Category extends Model
     {
         return $this->hasMany(Budget::class);
     }
+
+    /** Kategori lama hasil impor menyimpan keterangan bawaan yang tidak menjelaskan apa pun. */
+    public function getDescriptionAttribute(?string $value): ?string
+    {
+        return $value === 'Kategori otomatis dari upload file laporan keuangan' ? null : $value;
+    }
 }

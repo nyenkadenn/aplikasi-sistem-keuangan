@@ -361,7 +361,6 @@ class FinancialUploadController extends Controller
                 $newCat = Category::create([
                     'name' => $row['category'],
                     'type' => $row['type'],
-                    'description' => 'Kategori otomatis dari upload file laporan keuangan',
                 ]);
                 $categoryCache[$cacheKey] = $newCat->id;
             }
