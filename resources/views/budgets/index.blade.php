@@ -1,30 +1,33 @@
 @extends('layouts.app')
 @section('page_title', 'Anggaran tahunan')
 @section('page_actions')
+    <form method="get" action="{{ route('anggaran.index') }}" class="year-form">
+        <label>Tahun <input type="number" name="year" value="{{ $year }}" required min="1000" max="9999"></label>
+        <button class="btn">Tampilkan</button>
+    </form>
     <button class="btn primary" data-open="budget-create"><svg class="icon"><use href="#i-Plus"/></svg>Tambah anggaran</button>
 @endsection
 @section('content')
 <div class="stack">
-    <section class="panel overview">
-        <div><span>Sisa tahun lalu</span><strong>Rp {{ number_format($anggaran['sisa_lalu'], 0, ',', '.') }}</strong></div>
-        <div><span>Anggaran {{ $year }}</span><strong>Rp {{ number_format($anggaran['pagu'], 0, ',', '.') }}</strong></div>
-        <div><span>Sisa anggaran {{ $year }}</span><strong>Rp {{ number_format($anggaran['sisa'], 0, ',', '.') }}</strong></div>
-        <div><span>Seluruh pengeluaran {{ $year }}</span><strong>Rp {{ number_format($totalRealisasi, 0, ',', '.') }}</strong></div>
-        <form method="get" action="{{ route('anggaran.index') }}" class="actions">
-            <label class="field">Tahun anggaran<input class="year" type="number" name="year" value="{{ $year }}" required min="1000" max="9999"></label>
-            <button class="btn">Tampilkan</button>
-        </form>
-    </section>
+    @include('partials.neraca', [
+        'title' => 'Sisa anggaran '.$year,
+        'terms' => [
+            ['Sisa tahun lalu', $anggaran['sisa_lalu'], '', '', null],
+            ['Anggaran '.$year, $anggaran['pagu'], '+', '', null],
+            ['Terpakai '.$year, $anggaran['realisasi'], '−', 'pengeluaran', null],
+        ],
+        'result' => ['Sisa anggaran '.$year, $anggaran['sisa']],
+    ])
     <section class="panel records">
         <div class="panel-head">
             <div>
                 <h2>Rencana anggaran biaya</h2>
-                <p>Realisasi mencakup seluruh pengeluaran per kategori pada tahun {{ $year }}. Sisa anggaran = sisa tahun lalu + anggaran − realisasi kategori yang dianggarkan.</p>
+                <p>Terpakai dihitung dari pengeluaran pada kategori yang dianggarkan. Seluruh pengeluaran {{ $year }}: Rp {{ number_format($totalRealisasi, 0, ',', '.') }}.</p>
             </div>
         </div>
         <div class="table-scroll">
             <table class="responsive">
-                <thead><tr><th>Kategori pengeluaran</th><th class="num">Sisa tahun lalu</th><th class="num">Anggaran</th><th class="num">Realisasi kategori</th><th class="num">Sisa anggaran</th><th>Catatan</th><th>Aksi</th></tr></thead>
+                <thead><tr><th>Kategori pengeluaran</th><th class="num">Sisa tahun lalu</th><th class="num">Anggaran</th><th class="num">Terpakai</th><th class="num">Sisa anggaran</th><th>Catatan</th><th>Aksi</th></tr></thead>
                 <tbody>
                 @forelse($budgets as $b)
                     @php
@@ -35,9 +38,9 @@
                         <td class="lead"><strong>{{ $b->category->name ?? 'Tanpa kategori' }}</strong></td>
                         <td class="num" data-label="Sisa tahun lalu">Rp {{ number_format($carry, 0, ',', '.') }}</td>
                         <td class="num" data-label="Anggaran">Rp {{ number_format($b->allocated_amount, 0, ',', '.') }}</td>
-                        <td class="num" data-label="Realisasi">Rp {{ number_format($used, 0, ',', '.') }}</td>
-                        <td class="num" data-label="Sisa anggaran"><strong>Rp {{ number_format($carry + $b->allocated_amount - $used, 0, ',', '.') }}</strong></td>
-                        <td data-label="Catatan">{{ $b->notes ?: 'Tanpa catatan' }}</td>
+                        <td class="num" data-label="Terpakai">Rp {{ number_format($used, 0, ',', '.') }}</td>
+                        <td class="num" data-label="Sisa anggaran"><strong class="{{ $carry + $b->allocated_amount < $used ? 'red' : '' }}">Rp {{ number_format($carry + $b->allocated_amount - $used, 0, ',', '.') }}</strong></td>
+                        <td data-label="Catatan">{{ $b->notes ?: '–' }}</td>
                         <td class="manage">
                             @include('partials.controls', [
                                 'modal' => 'budget-edit', 'label' => $b->category->name ?? 'anggaran',

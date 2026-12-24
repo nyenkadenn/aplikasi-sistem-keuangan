@@ -36,28 +36,28 @@
             <span class="count">{{ $transactions->count() }} transaksi</span>
         </div>
         <div class="table-scroll">
-            <table class="responsive ledger">
+            <table class="responsive entries ledger">
                 <thead><tr><th>No.</th><th>Tanggal</th><th>Kategori</th><th>Keterangan</th><th class="num">Pemasukan</th><th class="num">Pengeluaran</th><th class="num">Saldo berjalan</th></tr></thead>
                 <tbody>
                 @php $running = $saldoAwal; @endphp
                 @unless($filtered)
                     <tr>
                         <td class="row-index"></td>
-                        <td class="nowrap" data-label="Tanggal">{{ \Carbon\Carbon::parse($startDate)->translatedFormat('j M Y') }}</td>
+                        <td class="nowrap when" data-label="Tanggal">{{ \Carbon\Carbon::parse($startDate)->translatedFormat('j M Y') }}</td>
                         <td class="lead" colspan="4"><strong>Saldo awal (sisa periode sebelumnya)</strong></td>
-                        <td class="num" data-label="Saldo awal"><strong>Rp {{ number_format($saldoAwal, 0, ',', '.') }}</strong></td>
+                        <td class="num money" data-label="Saldo awal"><strong>Rp {{ number_format($saldoAwal, 0, ',', '.') }}</strong></td>
                     </tr>
                 @endunless
                 @forelse($transactions as $i => $t)
                     @php $running += $t->type === 'pemasukan' ? $t->amount : -$t->amount; @endphp
                     <tr>
                         <td class="row-index">{{ $i+1 }}</td>
-                        <td class="nowrap" data-label="Tanggal">{{ \Carbon\Carbon::parse($t->transaction_date)->translatedFormat('j M Y') }}</td>
-                        <td data-label="Kategori">{{ $t->category->name ?? 'Tanpa kategori' }}</td>
-                        <td class="lead"><strong>{{ $t->description }}</strong></td>
-                        <td class="num sum pemasukan" data-label="Pemasukan">{{ $t->type === 'pemasukan' ? 'Rp '.number_format($t->amount, 0, ',', '.') : '–' }}</td>
-                        <td class="num sum pengeluaran" data-label="Pengeluaran">{{ $t->type === 'pengeluaran' ? 'Rp '.number_format($t->amount, 0, ',', '.') : '–' }}</td>
-                        <td class="num" data-label="Saldo berjalan"><strong>Rp {{ number_format($running, 0, ',', '.') }}</strong></td>
+                        <td class="nowrap when" data-label="Tanggal">{{ \Carbon\Carbon::parse($t->transaction_date)->translatedFormat('j M Y') }}</td>
+                        <td class="cat" data-label="Kategori">{{ $t->category->name ?? 'Tanpa kategori' }}</td>
+                        <td class="lead"><strong>{{ $t->judul }}</strong>@if($t->rincian)<small>{{ $t->rincian }}</small>@endif</td>
+                        <td class="num sum pemasukan {{ $t->type === 'pemasukan' ? 'money' : 'nil' }}" data-label="Pemasukan">{{ $t->type === 'pemasukan' ? 'Rp '.number_format($t->amount, 0, ',', '.') : '–' }}</td>
+                        <td class="num sum pengeluaran {{ $t->type === 'pengeluaran' ? 'money' : 'nil' }}" data-label="Pengeluaran">{{ $t->type === 'pengeluaran' ? 'Rp '.number_format($t->amount, 0, ',', '.') : '–' }}</td>
+                        <td class="num running" data-label="Saldo"><strong>Rp {{ number_format($running, 0, ',', '.') }}</strong></td>
                     </tr>
                 @empty
                     <tr><td class="empty" colspan="7">Tidak ada transaksi yang sesuai dengan periode dan jenis yang dipilih.</td></tr>

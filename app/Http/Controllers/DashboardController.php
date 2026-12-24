@@ -15,9 +15,12 @@ class DashboardController extends Controller
         $canWrite = in_array($request->user()->role, ['admin', 'bendahara'], true);
         $categories = $canWrite ? Category::orderBy('name')->get() : collect();
 
-        // Saldo, kartu ringkasan, dan komposisi mencakup seluruh buku kas.
+        // Ringkasan dan komposisi mengikuti tahun buku berjalan; tahun sebelumnya masuk sebagai sisa.
         $rows = Transaction::query()
             ->leftJoin('categories', 'transactions.category_id', '=', 'categories.id')
+            ->whereBetween('transaction_date', [
+                $today->copy()->startOfYear()->toDateString(), $today->copy()->endOfYear()->toDateString()
+            ])
             ->selectRaw('transactions.type, categories.name, SUM(transactions.amount) AS nominal, COUNT(*) AS entries')
             ->groupBy('transactions.type', 'categories.name')->orderByDesc('nominal')->get();
         $totals = $composition = [];
@@ -28,8 +31,8 @@ class DashboardController extends Controller
                 'name' => $row->name ?? 'Tanpa kategori', 'amount' => (float) $row->nominal
             ])->values();
         }
-        $saldoKas = $totals['pemasukan']['amount'] - $totals['pengeluaran']['amount'];
         $saldoLalu = Transaction::saldoSebelum($today->copy()->startOfYear()->toDateString());
+        $saldoKas = $saldoLalu + $totals['pemasukan']['amount'] - $totals['pengeluaran']['amount'];
         $anggaran = Budget::ringkasan($today->year);
         $recent = Transaction::with('category', 'user')->latest('transaction_date')->latest('id')->limit(5)->get();
         $dateRange = Transaction::selectRaw('MIN(transaction_date) AS first_date, MAX(transaction_date) AS last_date')->first();

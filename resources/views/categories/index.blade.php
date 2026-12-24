@@ -14,7 +14,7 @@
         <span class="count">{{ $categories->total() }} kategori</span>
     </div>
     <div class="table-scroll">
-        <table class="responsive">
+        <table class="responsive tags">
             <thead><tr><th>No.</th><th>Kategori</th><th>Keterangan</th><th>Jenis</th><th class="num">Transaksi</th><th>Aksi</th></tr></thead>
             <tbody>
                 @forelse($categories as $i => $cat)
@@ -23,7 +23,7 @@
                     <td class="lead"><strong>{{ $cat->name }}</strong></td>
                     <td data-label="Keterangan">{{ $cat->description ?: 'Tidak ada keterangan' }}</td>
                     <td data-label="Jenis"><span class="badge {{ $cat->type }}">{{ ucfirst($cat->type) }}</span></td>
-                    <td data-label="Transaksi" class="num">{{ $cat->transactions_count }}</td>
+                    <td data-label="Transaksi" class="num">{{ $cat->transactions_count }}<span class="narrow-only"> transaksi</span></td>
                     <td class="manage">
                         @include('partials.controls', [
                             'label' => $cat->name, 'modal' => 'category-edit', 'fields' => $cat->only(['name', 'type', 'description']),

@@ -27,7 +27,7 @@
     <use href="#bird" transform="translate(257 135) scale(.95)"/><use href="#bird" transform="translate(297 147) scale(.6)"/><use href="#bird" transform="translate(307 110) scale(.75)"/>
     <use href="#star" x="225" y="89"/><use href="#star" x="364" y="148"/><use href="#star" x="544" y="65"/><use href="#star" x="390" y="40"/>
 </g>
-<g fill="#852e41">
+<g fill="#8e1f2a">
     <use href="#tree" transform="translate(243 346) scale(.51 .63)"/>
     <use href="#tree" transform="translate(280 351) scale(.81 .94)"/>
     <use href="#tree" transform="translate(305 352) scale(.58 .72)"/>
@@ -42,14 +42,14 @@
     <path d="M468 97L501 126V194L467 166Z" fill="url(#h)"/>
     <path d="M436 171v-40q0-7 10-15 9 8 9 15v34m-14 3v-36q0-7 5-10 5 4 5 10v33M470 160v-32q0-6 8-12 8 6 8 13v42M426 179L466 159 507 184M426 185L466 165 507 190"/>
     <path d="M480 115V166M427 154L436 149M496 147L507 153M470 122L486 141M470 135L486 153"/>
-    <path d="M371 389V226L439 171L522 236V403ZM522 236L582 217V387L522 403" fill="#822c40"/>
+    <path d="M371 389V226L439 171L522 236V403ZM522 236L582 217V387L522 403" fill="#8e1f2a"/>
     <path d="M348 236L439 157L532 229L522 236L439 171L356 242ZM348 236L439 165L525 232M357 242V384M366 237V381M381 221V385M512 230V399M530 233V401M439 132V160m-11-20h22" stroke-width="2.1"/>
     <path d="M532 229L589 212L510 165L461 174ZM589 212v5L523 237" fill="url(#t)"/>
     <path d="M531 241L584 222V387L531 401Z" fill="url(#h)"/>
     <path d="M553 236v153m5-155v153m17-157v153M532 267l48-15M532 357l48-14M532 372l48-14M532 377l48-14M532 383l48-14"/>
     <use href="#rose" transform="translate(439 236) scale(1.05)"/>
     <path d="M390 226L439 185L498 233M390 234L439 192L498 240M375 275L507 287M379 281L508 293M376 286L506 298M376 374L514 388M376 379L514 393M378 385L516 399"/>
-    <path d="M405 397V323Q405 300 439 274Q476 300 476 324V400ZM410 397V324Q410 302 439 280Q470 305 470 325V397M416 393V326Q416 307 439 289Q464 310 464 326V399" fill="#802c40"/>
+    <path d="M405 397V323Q405 300 439 274Q476 300 476 324V400ZM410 397V324Q410 302 439 280Q470 305 470 325V397M416 393V326Q416 307 439 289Q464 310 464 326V399" fill="#8e1f2a"/>
     <path d="M421 386V328Q421 311 439 298Q459 315 459 328V388Z" fill="url(#h)"/>
     <path d="M439 300v88m-19-57 39 3M420 351l39 3M420 375l39 3M399 322l24 2m35 3 24 2M399 328h21m41 4h22M398 385L484 393M392 391L491 400M388 398L498 407"/>
     <use href="#arch" transform="translate(392 359) scale(.68 .88)"/>
@@ -57,7 +57,7 @@
     <use href="#arch" transform="translate(542 344) scale(.57 1.06)"/>
     <use href="#arch" transform="translate(568 336) scale(.5 1.06)"/>
 </g>
-<g fill="#7f293d">
+<g fill="#8e1f2a">
     <use href="#tree" transform="translate(335 404) scale(.8 .86)"/>
     <use href="#tree" transform="translate(365 417) scale(.95 .7)"/>
     <use href="#tree" transform="translate(600 426) scale(1.13 .86)"/>

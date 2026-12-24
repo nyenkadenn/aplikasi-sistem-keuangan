@@ -6,7 +6,7 @@
 
 @section('content')
 <script defer src="{{ route('martinus.asset', 'xlsx.full.min.js') }}"></script>
-<script defer src="{{ route('martinus.asset', 'upload.js') }}"></script>
+<script defer src="{{ route('martinus.asset', ['file' => 'upload.js', 'v' => substr((string) @md5_file(public_path('martinus/upload.js')), 0, 8)]) }}"></script>
 @if(!empty($dbError))
     <div role="alert" class="notice error">{{ $dbError }}</div>
 @endif
@@ -60,15 +60,15 @@
     <section class="panel records">
         <div class="panel-head"><h2>Riwayat unggahan</h2></div>
         <div class="table-scroll">
-            <table class="responsive">
+            <table class="responsive tags">
                 <thead><tr><th>Nama file</th><th>Baris</th><th class="num">Pemasukan</th><th class="num">Pengeluaran</th><th>Status</th><th>Aksi</th></tr></thead>
                 <tbody>
                     @forelse($uploads as $up)
                         <tr>
                             <td class="lead"><strong>{{ $up->file_name }}</strong>
-                                <small>{{ $up->created_at->translatedFormat('j M Y, H:i') }} · {{ $up->user->name ?? 'Petugas' }}</small>
+                                <small>{{ $up->created_at->translatedFormat('j M Y, H:i') }}, oleh {{ $up->user->name ?? 'Petugas' }}</small>
                             </td>
-                            <td data-label="Baris">{{ $up->total_rows }}</td>
+                            <td data-label="Baris">{{ $up->total_rows }}<span class="narrow-only"> baris</span></td>
                             <td class="num sum pemasukan" data-label="Pemasukan">Rp {{ number_format($up->total_pemasukan, 0, ',', '.') }}</td>
                             <td class="num sum pengeluaran" data-label="Pengeluaran">Rp {{ number_format($up->total_pengeluaran, 0, ',', '.') }}</td>
                             <td data-label="Status"><span class="badge {{ $up->imported_to_transactions ? 'pemasukan' : '' }}">{{ $up->imported_to_transactions ? 'Masuk kas' : 'Pratinjau' }}</span></td>
@@ -109,18 +109,19 @@
         @include('partials.summary', ['in' => $activeUpload->total_pemasukan, 'out' => $activeUpload->total_pengeluaran])
         <div class="panel-head"><h3>Rincian transaksi</h3><input id="searchFileRows" aria-label="Cari dalam file" type="search" placeholder="Cari dalam file"></div>
         <div class="table-scroll parsed">
-            <table class="responsive" id="parsedDataTable">
+            <table class="responsive entries" id="parsedDataTable">
                 <thead><tr><th>No.</th><th>Lembar</th><th>Tanggal</th><th>Jenis</th><th>Kategori</th><th>Keterangan</th><th class="num">Nominal</th></tr></thead>
                 <tbody>
                 @foreach(($activeUpload->rows_json ?? []) as $i => $row)
                     <tr class="file-data-row {{ $row['type'] }}">
                         <td class="row-index">{{ $i+1 }}</td>
-                        <td data-label="Lembar">{{ $row['sheet'] ?? '–' }}</td>
-                        <td class="nowrap" data-label="Tanggal">{{ \Carbon\Carbon::parse($row['transaction_date'])->translatedFormat('j M Y') }}</td>
-                        <td data-label="Jenis"><span class="badge">{{ ucfirst($row['type']) }}</span></td>
-                        <td data-label="Kategori">{{ $row['category'] }}</td>
-                        <td class="lead">{{ $row['description'] }}</td>
-                        <td data-label="Nominal" class="num sum">Rp {{ number_format($row['amount'], 0, ',', '.') }}</td>
+                        <td class="wide-only" data-label="Lembar">{{ $row['sheet'] ?? '–' }}</td>
+                        <td class="nowrap when" data-label="Tanggal">{{ \Carbon\Carbon::parse($row['transaction_date'])->translatedFormat('j M Y') }}</td>
+                        <td class="wide-only" data-label="Jenis"><span class="badge">{{ ucfirst($row['type']) }}</span></td>
+                        <td class="cat" data-label="Kategori">{{ $row['category'] }}</td>
+                        @php [$judul, $rincian] = \App\Models\Transaction::pisahKeterangan($row['description']); @endphp
+                        <td class="lead"><strong>{{ $judul }}</strong>@if($rincian)<small>{{ $rincian }}</small>@endif</td>
+                        <td data-label="Nominal" class="num sum money">Rp {{ number_format($row['amount'], 0, ',', '.') }}</td>
                     </tr>
                 @endforeach
                     <tr hidden id="file-empty"><td colspan="7" class="empty">Transaksi tidak ditemukan.</td></tr>

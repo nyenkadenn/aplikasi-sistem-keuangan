@@ -11,38 +11,19 @@
 
 @section('content')
 <div class="dashboard stack">
-    <section class="totals" aria-label="Ringkasan seluruh periode">
-        <article class="metric balance">
-            <div class="metric-head">
-                <svg class="icon"><use href="#i-Wallet"/></svg>Saldo kas
-                <button type="button" id="hide-amounts" aria-label="Sembunyikan nominal" title="Sembunyikan nominal" aria-pressed="false" class="icon-btn">
-                    <svg class="icon"><use href="#i-Eye"/></svg>
-                </button>
-            </div>
-            <strong class="amount" data-money>Rp {{ number_format($saldoKas, 0, ',', '.') }}</strong>
-            <div class="metric-foot"><span>Termasuk sisa kas tahun lalu <b data-money>Rp {{ number_format($saldoLalu, 0, ',', '.') }}</b></span></div>
-        </article>
-        @foreach(['pemasukan', 'pengeluaran'] as $type)
-            <article class="metric panel {{ $type }}">
-                <div class="metric-head">
-                    <span class="type-icon"><svg class="icon"><use href="#i-{{ $type === 'pemasukan' ? 'ArrowDownLeft' : 'ArrowUpRight' }}"/></svg></span>
-                    <span><span class="total-prefix">Total </span>{{ $type }}</span>
-                </div>
-                <strong class="amount" data-money>Rp {{ number_format($totals[$type]['amount'], 0, ',', '.') }}</strong>
-                <div class="metric-foot">{{ number_format($totals[$type]['count'], 0, ',', '.') }} transaksi
-                    <svg class="sparkline" data-spark="{{ $type }}" role="img" aria-label="Tren {{ $type }} bulanan tahun ini"></svg>
-                </div>
-            </article>
-        @endforeach
-    </section>
-    @if($anggaran['ada'])
-    <section class="panel overview" aria-label="Sisa anggaran {{ now()->year }}">
-        <div><span>Sisa anggaran tahun lalu</span><strong data-money>Rp {{ number_format($anggaran['sisa_lalu'], 0, ',', '.') }}</strong></div>
-        <div><span>Anggaran {{ now()->year }}</span><strong data-money>Rp {{ number_format($anggaran['pagu'], 0, ',', '.') }}</strong></div>
-        <div><span>Realisasi {{ now()->year }}</span><strong data-money>Rp {{ number_format($anggaran['realisasi'], 0, ',', '.') }}</strong></div>
-        <div><span><svg class="icon"><use href="#i-Wallet"/></svg>Total sisa anggaran</span><strong data-money>Rp {{ number_format($anggaran['sisa'], 0, ',', '.') }}</strong></div>
-    </section>
-    @endif
+    @php
+        $tahun = now()->year;
+        $hitung = fn ($jenis) => number_format($totals[$jenis]['count'], 0, ',', '.').' transaksi';
+    @endphp
+    @include('partials.neraca', [
+        'title' => 'Saldo kas '.$tahun, 'art' => true,
+        'terms' => [
+            ['Sisa kas '.($tahun - 1), $saldoLalu, '', '', 'dari tahun lalu'],
+            ['Pemasukan '.$tahun, $totals['pemasukan']['amount'], '+', 'pemasukan', $hitung('pemasukan')],
+            ['Pengeluaran '.$tahun, $totals['pengeluaran']['amount'], '−', 'pengeluaran', $hitung('pengeluaran')],
+        ],
+        'result' => ['Saldo kas', $saldoKas],
+    ])
     <section class="visuals" aria-label="Grafik kas">
         <article class="panel flow">
             <div class="panel-head">
@@ -66,9 +47,9 @@
         </article>
         <article class="panel breakdown">
             <div class="panel-head">
-                <h2>Komposisi kas</h2>
+                <h2>Per kategori</h2>
                 <label class="compact-select">
-                    <select aria-label="Jenis komposisi kas" id="chart-type">
+                    <select aria-label="Jenis transaksi per kategori" id="chart-type">
                         <option value="pengeluaran">Pengeluaran</option>
                         <option value="pemasukan">Pemasukan</option>
                     </select>
@@ -83,6 +64,25 @@
             </div>
         </article>
     </section>
+    @if($anggaran['ada'])
+    @php
+        $tersedia = $anggaran['sisa_lalu'] + $anggaran['pagu'];
+        $persen = $tersedia > 0 ? round($anggaran['realisasi'] / $tersedia * 100) : ($anggaran['realisasi'] > 0 ? 100 : 0);
+    @endphp
+    <section class="panel budget-use">
+        <div>
+            <h2>Anggaran {{ $tahun }}</h2>
+            <p>Terpakai {{ $persen }}% dari anggaran dan sisa tahun lalu.</p>
+        </div>
+        <div class="use-bar {{ $persen > 100 ? 'over' : '' }}" role="img" aria-label="Terpakai {{ $persen }} persen"><i style="width:{{ min(100, max(0, $persen)) }}%"></i></div>
+        <dl>
+            <div><dt>Sisa anggaran {{ $tahun - 1 }}</dt><dd data-money>Rp {{ number_format($anggaran['sisa_lalu'], 0, ',', '.') }}</dd></div>
+            <div><dt>Anggaran {{ $tahun }}</dt><dd data-money>Rp {{ number_format($anggaran['pagu'], 0, ',', '.') }}</dd></div>
+            <div><dt>Terpakai</dt><dd data-money>Rp {{ number_format($anggaran['realisasi'], 0, ',', '.') }}</dd></div>
+            <div class="total"><dt>Total sisa anggaran</dt><dd data-money>Rp {{ number_format($anggaran['sisa'], 0, ',', '.') }}</dd></div>
+        </dl>
+    </section>
+    @endif
     <section class="panel records">
         <div class="panel-head">
             <h2>Transaksi terbaru</h2>
@@ -96,7 +96,7 @@
                     <tr class="{{ $trx->type }}">
                         <td><div class="row-title">
                             <span class="type-icon"><svg class="icon"><use href="#i-{{ $trx->type === 'pemasukan' ? 'ArrowDownLeft' : 'ArrowUpRight' }}"/></svg></span>
-                            <span>{{ $trx->description }}<small>{{ \Carbon\Carbon::parse($trx->transaction_date)->translatedFormat('j M Y') }}</small></span>
+                            <span>{{ $trx->judul }}@if($trx->rincian)<small class="ref">{{ $trx->rincian }}</small>@endif<small class="when">{{ \Carbon\Carbon::parse($trx->transaction_date)->translatedFormat('j M Y') }}</small></span>
                         </div></td>
                         <td>{{ $trx->category->name ?? 'Tanpa kategori' }}</td>
                         <td class="nowrap">{{ \Carbon\Carbon::parse($trx->transaction_date)->translatedFormat('j M Y') }}</td>
@@ -117,7 +117,7 @@
         @include('partials.close')
     </div>
     <div class="dialog-body">
-        <p class="muted">Seluruh periode</p>
+        <p class="muted">Tahun {{ now()->year }}</p>
         <div id="composition-list"></div>
     </div>
 </dialog>
@@ -126,5 +126,5 @@
 @endif
 @php $chartData = compact('charts', 'composition'); @endphp
 <script id="chart-data" type="application/json">@json($chartData)</script>
-<script defer src="{{ route('martinus.asset', 'charts.js') }}"></script>
+<script defer src="{{ route('martinus.asset', ['file' => 'charts.js', 'v' => substr((string) @md5_file(public_path('martinus/charts.js')), 0, 8)]) }}"></script>
 @endsection

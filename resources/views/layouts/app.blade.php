@@ -10,7 +10,7 @@
     $role = ['admin' => 'Administrator', 'bendahara' => 'Bendahara', 'ketua_stasi' => 'Ketua Stasi'][$account->role] ?? 'Pengguna';
     $initials = collect(preg_split('/\s+/u', trim($account->name)))->filter(fn ($s) => preg_match('/\p{L}/u', $s))
         ->take(2)->map(fn ($s) => mb_strtoupper(mb_substr($s, 0, 1)))->implode('');
-    $mainLinks = [['Dashboard', 'LayoutDashboard', route('dashboard'), request()->routeIs('dashboard')]];
+    $mainLinks = [['Ringkasan', 'LayoutDashboard', route('dashboard'), request()->routeIs('dashboard')]];
     if (in_array($account->role, ['admin', 'bendahara'])) {
         $mainLinks[] = ['Pemasukan', 'ArrowDownLeft', route('transactions.index', 'pemasukan'), request()->is('transaksi/pemasukan*')];
         $mainLinks[] = ['Pengeluaran', 'ArrowUpRight', route('transactions.index', 'pengeluaran'), request()->is('transaksi/pengeluaran*')];
@@ -22,7 +22,7 @@
     if (in_array($account->role, ['admin', 'bendahara'])) {
         $mainLinks[] = ['Impor data', 'FileUp', route('uploads.index'), request()->routeIs('uploads.*')];
     }
-    $navigation = ['Menu utama' => $mainLinks];
+    $navigation = ['Buku kas' => $mainLinks];
     if ($account->role === 'admin') {
         $navigation['Administrasi'] = [
             ['Kategori', 'Tags', route('kategori.index'), request()->routeIs('kategori.*')],

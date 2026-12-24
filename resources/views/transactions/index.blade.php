@@ -5,7 +5,8 @@
 @endsection
 @section('content')
 <div class="stack">
-    <form action="{{ route('transactions.index', $type) }}" method="get" class="panel filters" data-dates>
+    <form action="{{ route('transactions.index', $type) }}" method="get" class="panel filters foldable {{ request()->hasAny(['start_date', 'end_date', 'category_id', 'q']) ? 'open' : '' }}" data-dates>
+        <button type="button" class="fold-toggle" data-fold aria-expanded="{{ request()->hasAny(['start_date', 'end_date', 'category_id', 'q']) ? 'true' : 'false' }}"><svg class="icon"><use href="#i-ListFilter"/></svg>Cari dan saring<svg class="icon caret"><use href="#i-ChevronDown"/></svg></button>
         <label class="field">Dari tanggal<input type="date" name="start_date" value="{{ request('start_date') }}"></label>
         <label class="field">Sampai tanggal<input type="date" name="end_date" value="{{ request('end_date') }}"></label>
         <label class="field">Kategori
@@ -28,22 +29,23 @@
             <div class="filtered-total"><span>Total {{ $type }}</span><strong class="sum">Rp {{ number_format($totalNominal, 0, ',', '.') }}</strong></div>
         </div>
         <div class="table-scroll">
-            <table class="responsive">
+            <table class="responsive entries">
                 <thead><tr><th>No.</th><th>Tanggal</th><th>Keterangan</th><th>Kategori</th><th>Petugas</th><th class="num">Nominal</th><th>Aksi</th></tr></thead>
                 <tbody>
                 @forelse($transactions as $i => $t)
                     <tr>
                         <td class="row-index">{{ $transactions->firstItem()+$i }}</td>
-                        <td class="nowrap" data-label="Tanggal">{{ \Carbon\Carbon::parse($t->transaction_date)->translatedFormat('j M Y') }}</td>
+                        <td class="nowrap when" data-label="Tanggal">{{ \Carbon\Carbon::parse($t->transaction_date)->translatedFormat('j M Y') }}</td>
                         <td class="lead">
-                            <strong>{{ $t->description }}</strong>
+                            <strong>{{ $t->judul }}</strong>
+                            @if($t->rincian)<small>{{ $t->rincian }}</small>@endif
                             @if($t->proof_file)
                             <small><svg class="icon"><use href="#i-Paperclip"/></svg>Bukti terlampir</small>
                             @endif
                         </td>
-                        <td data-label="Kategori">{{ $t->category->name ?? 'Tanpa kategori' }}</td>
-                        <td data-label="Petugas">{{ $t->user->name ?? 'Tidak tersedia' }}</td>
-                        <td class="num sum" data-label="Nominal">Rp {{ number_format($t->amount, 0, ',', '.') }}</td>
+                        <td class="cat" data-label="Kategori">{{ $t->category->name ?? 'Tanpa kategori' }}</td>
+                        <td class="wide-only" data-label="Petugas">{{ $t->user->name ?? 'Tidak tersedia' }}</td>
+                        <td class="num sum money" data-label="Nominal">Rp {{ number_format($t->amount, 0, ',', '.') }}</td>
                         <td class="manage">
                             @include('partials.controls', [
                                 'modal' => 'transaction-edit', 'label' => $t->description,

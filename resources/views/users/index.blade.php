@@ -10,7 +10,7 @@
         <span class="count">{{ $users->total() }} akun</span>
     </div>
     <div class="table-scroll">
-        <table class="responsive">
+        <table class="responsive tags">
             <thead><tr><th>Nama lengkap</th><th>Nama pengguna</th><th>Email</th><th>Peran</th><th>Aksi</th></tr></thead>
             <tbody>
                 @forelse($users as $u)

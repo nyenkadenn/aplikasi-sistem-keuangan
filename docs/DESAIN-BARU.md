@@ -12,7 +12,7 @@
 ## Cara memakai tampilan baru
 
 - Di dasbor, pilih **Catat transaksi**, lalu tentukan pemasukan atau pengeluaran. Jenis transaksi menentukan daftar kategori.
-- Saldo, total, jumlah transaksi, dan komposisi mencakup seluruh periode. Grafik kecil menunjukkan tren bulanan tahun berjalan. Tab grafik arus kas mencakup tujuh hari terakhir, dua belas bulan tahun berjalan, atau lima tahun termasuk tahun berjalan.
+- Baris teratas menghitung sisa kas tahun lalu + pemasukan − pengeluaran tahun berjalan = saldo kas. Rincian per kategori juga mengikuti tahun berjalan. Tab grafik arus kas mencakup tujuh hari terakhir, dua belas bulan tahun berjalan, atau lima tahun termasuk tahun berjalan.
 - Klik grafik lingkaran untuk melihat seluruh kategori dan nominal. Tombol mata menyamarkan nominal pada dasbor selama sesi tab. Bentuk grafik dan persentase tetap terlihat.
 - Tanggal awal dan akhir di halaman transaksi bisa dipakai terpisah. Di laporan, terapkan filter sebelum mengunduh CSV atau mencetak PDF. Keduanya mengikuti jenis transaksi yang sedang ditampilkan.
 - Untuk meninjau file tanpa mencatatnya ke kas, pilih **Tinjau dulu sebelum masuk buku kas** sebelum memproses file. Pilihan awal mengikuti aplikasi lama yang langsung mencatat transaksi.

@@ -49,6 +49,7 @@
             btn.setAttribute('aria-label', show ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
             $('use', btn).setAttribute('href', show ? '#i-EyeOff' : '#i-Eye');
         }
+        if (btn.hasAttribute('data-fold')) btn.setAttribute('aria-expanded', String(btn.closest('.foldable').classList.toggle('open')));
         if (btn.hasAttribute('data-dismiss')) btn.closest('.notice').remove();
         if (btn.hasAttribute('data-close')) btn.closest('dialog').close('cancel');
         if (btn.dataset.open) document.getElementById(btn.dataset.open).showModal();

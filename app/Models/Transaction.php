@@ -33,4 +33,24 @@ class Transaction extends Model
             ->selectRaw("COALESCE(SUM(CASE WHEN type = 'pemasukan' THEN amount WHEN type = 'pengeluaran' THEN -amount ELSE 0 END), 0) AS saldo")
             ->value('saldo');
     }
+
+    /** Keterangan tanpa tambahan "(Bukti #… • Bidang: …)" yang dibuat saat impor. */
+    public function getJudulAttribute(): string
+    {
+        return self::pisahKeterangan((string) $this->description)[0];
+    }
+
+    public function getRincianAttribute(): string
+    {
+        return self::pisahKeterangan((string) $this->description)[1];
+    }
+
+    public static function pisahKeterangan(string $text): array
+    {
+        if (!preg_match('/^(.+?)\s*\(((?:Bukti #|Bidang: )[^()]*)\)$/u', $text, $m)) {
+            return [$text, ''];
+        }
+
+        return [$m[1], str_replace([' • ', 'Bukti #', 'Bidang: '], [', ', 'Bukti ', 'bidang '], $m[2])];
+    }
 }

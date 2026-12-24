@@ -14,9 +14,8 @@
     </section>
     <section class="login-main">
         <div class="login-box">
-            <div class="eyebrow">Sistem Informasi Keuangan</div>
-            <h2>Selamat datang</h2>
-            <p class="muted">Masuk dengan akun pengurus gereja.</p>
+            <h2>Masuk ke buku kas</h2>
+            <p class="muted">Gunakan akun pengurus gereja.</p>
             @include('partials.alerts')
             <form action="{{ route('login') }}" method="post" class="form-stack">
                 @csrf
