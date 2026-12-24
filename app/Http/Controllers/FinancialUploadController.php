@@ -13,6 +13,8 @@ use ZipArchive;
 
 class FinancialUploadController extends Controller
 {
+    private const OPENING_CATEGORY = 'Saldo Awal';
+
     private function ensureTableExists(): void
     {
         try {
@@ -105,7 +107,8 @@ class FinancialUploadController extends Controller
                 $rawRows = $request->input('rows');
             }
 
-            [$normalizedChunk, $nextCarryDate] = $this->normalizeRawRowsWithState($rawRows, $carryDate);
+            $skipped = 0;
+            [$normalizedChunk, $nextCarryDate] = $this->normalizeRawRowsWithState($rawRows, $carryDate, !$uploadId);
 
             $ext = strtoupper(pathinfo(preg_replace('/\s*\[.*\]$/', '', $fileName), PATHINFO_EXTENSION) ?: 'XLSX');
 
@@ -147,7 +150,7 @@ class FinancialUploadController extends Controller
             // Masuk buku kas sekaligus setelah paket terakhir, supaya unggahan yang terputus
             // tidak meninggalkan sebagian transaksi yang lalu tercatat ganda saat diulang.
             if ($isLast && $importMode === 'import_now' && $upload->total_rows > 0) {
-                $this->insertRowsToTransactions($upload->rows_json);
+                $skipped = $this->insertRowsToTransactions($upload->rows_json);
                 $upload->update(['imported_to_transactions' => DB::raw('true')]);
             }
 
@@ -169,7 +172,7 @@ class FinancialUploadController extends Controller
                 'added_rows' => count($normalizedChunk),
                 'total_rows' => $upload->total_rows,
                 'carry_date' => $nextCarryDate,
-                'redirect_url' => route('uploads.index', ['view' => $upload->id, 'ok' => 1]),
+                'redirect_url' => route('uploads.index', ['view' => $upload->id, 'ok' => 1, 'lewat' => $skipped]),
             ]);
         } catch (\Throwable $e) {
             DB::rollBack();
@@ -249,11 +252,12 @@ class FinancialUploadController extends Controller
         $totalPemasukan = collect($rows)->where('type', 'pemasukan')->sum('amount');
         $totalPengeluaran = collect($rows)->where('type', 'pengeluaran')->sum('amount');
         $imported = false;
+        $skipped = 0;
 
         DB::beginTransaction();
         try {
             if ($request->import_mode === 'import_now') {
-                $this->insertRowsToTransactions($rows);
+                $skipped = $this->insertRowsToTransactions($rows);
                 $imported = true;
             }
 
@@ -270,7 +274,7 @@ class FinancialUploadController extends Controller
 
             DB::commit();
 
-            return redirect()->route('uploads.index', ['view' => $upload->id, 'ok' => 1]);
+            return redirect()->route('uploads.index', ['view' => $upload->id, 'ok' => 1, 'lewat' => $skipped]);
         } catch (\Throwable $e) {
             DB::rollBack();
             return back()->with('error', 'Terjadi kesalahan saat menyimpan data file keuangan: ' . $e->getMessage());
@@ -295,11 +299,11 @@ class FinancialUploadController extends Controller
                 DB::rollBack();
                 return back()->with('error', 'Data dari file ini sudah pernah diimpor ke transaksi kas utama.');
             }
-            $this->insertRowsToTransactions($rows);
+            $skipped = $this->insertRowsToTransactions($rows);
             $upload->update(['imported_to_transactions' => DB::raw('true')]);
             DB::commit();
 
-            return redirect()->route('uploads.index', ['view' => $upload->id, 'ok' => 1]);
+            return redirect()->route('uploads.index', ['view' => $upload->id, 'ok' => 1, 'lewat' => $skipped]);
         } catch (\Throwable $e) {
             DB::rollBack();
             return back()->with('error', 'Gagal mengimpor ke transaksi kas: ' . $e->getMessage());
@@ -313,8 +317,18 @@ class FinancialUploadController extends Controller
         return redirect()->route('uploads.index')->with('success', 'Riwayat file "' . $name . '" berhasil dihapus.');
     }
 
-    private function insertRowsToTransactions(array $rows): void
+    /**
+     * Masukkan baris file ke buku kas. Baris yang sudah tercatat (tanggal, jenis, nominal, dan
+     * keterangan sama) dilewati agar file yang sama aman diunggah ulang.
+     *
+     * @return int jumlah baris yang dilewati
+     */
+    private function insertRowsToTransactions(array $rows): int
     {
+        $total = count($rows);
+        $rows = $this->withoutRecorded($rows);
+        $this->guardOpeningBalance($rows);
+
         $existingCategories = Category::all();
         $categoryCache = [];
 
@@ -353,6 +367,49 @@ class FinancialUploadController extends Controller
 
         foreach (array_chunk($insertBatch, 100) as $chunk) {
             Transaction::insert($chunk);
+        }
+
+        return $total - count($rows);
+    }
+
+    private function withoutRecorded(array $rows): array
+    {
+        if ($rows === []) {
+            return [];
+        }
+        $key = fn ($date, $type, $amount, $description) =>
+            implode('|', [substr((string) $date, 0, 10), $type, number_format((float) $amount, 2, '.', ''), $description]);
+
+        $dates = array_column($rows, 'transaction_date');
+        $recorded = Transaction::whereBetween('transaction_date', [min($dates), max($dates)])
+            ->get(['transaction_date', 'type', 'amount', 'description'])
+            ->countBy(fn ($t) => $key($t->transaction_date, $t->type, $t->amount, $t->description))->all();
+
+        $new = [];
+        foreach ($rows as $row) {
+            // Saldo awal tidak diperlukan bila buku kas sudah punya catatan sebelum periode file.
+            if ($row['category'] === self::OPENING_CATEGORY
+                && Transaction::where('transaction_date', '<=', $row['transaction_date'])->exists()) {
+                continue;
+            }
+            $k = $key($row['transaction_date'], $row['type'], $row['amount'], $row['description']);
+            if (($recorded[$k] ?? 0) > 0) {
+                $recorded[$k]--;
+                continue;
+            }
+            $new[] = $row;
+        }
+
+        return $new;
+    }
+
+    /** Transaksi yang lebih lama dari saldo awal tercatat akan terhitung dua kali. */
+    private function guardOpeningBalance(array $rows): void
+    {
+        $date = Transaction::whereHas('category', fn ($q) => $q->where('name', self::OPENING_CATEGORY))->min('transaction_date');
+        if ($date && $rows && min(array_column($rows, 'transaction_date')) <= $date) {
+            throw new \RuntimeException('Buku kas sudah memiliki Saldo Awal per ' . Carbon::parse($date)->translatedFormat('j F Y')
+                . '. Hapus Saldo Awal itu dahulu bila ingin mengimpor transaksi yang lebih lama.');
         }
     }
 
@@ -551,13 +608,14 @@ class FinancialUploadController extends Controller
 
     private function normalizeRawRows(array $rawRows): array
     {
-        [$rows, $_] = $this->normalizeRawRowsWithState($rawRows, null);
+        [$rows, $_] = $this->normalizeRawRowsWithState($rawRows, null, true);
         return $rows;
     }
 
-    private function normalizeRawRowsWithState(array $rawRows, ?string $initialCarryDate = null): array
+    private function normalizeRawRowsWithState(array $rawRows, ?string $initialCarryDate = null, bool $isStart = false): array
     {
         $normalized = [];
+        $opening = 0.0;
         $lastValidDate = $initialCarryDate ?: now()->toDateString();
 
         foreach ($rawRows as $raw) {
@@ -575,6 +633,18 @@ class FinancialUploadController extends Controller
 
             // Nama lembar tidak ikut diperiksa; lembar bernama "Buku Kas" bukan baris judul.
             $joinedRow = strtolower(implode(' ', array_diff_key($lower, ['sheet' => 1, '_sheet' => 1])));
+
+            // Sisa periode sebelumnya, mis. baris "BUKU KAS" dengan angka di kolom SALDO AKHIR.
+            // Cukup dari lembar pertama; saldo awal lembar berikutnya hanya lanjutan lembar sebelumnya.
+            if (
+                $isStart && $normalized === []
+                && preg_match('/buku kas|saldo awal|(sisa|saldo) (kas )?(tahun|bulan) lalu/', $joinedRow)
+                && $this->pickValue($lower, ['masuk', 'pemasukan', 'debit', 'kas_masuk', 'nominal', 'jumlah', 'amount', 'nilai']) === ''
+            ) {
+                $opening = $this->parseAmount($this->pickValue($lower, ['saldo_awal', 'saldo_akhir', 'saldo']));
+                continue;
+            }
+
             if (
                 str_contains($joinedRow, 'sub total') ||
                 str_contains($joinedRow, 'subtotal') ||
@@ -648,6 +718,20 @@ class FinancialUploadController extends Controller
             }
             if (!empty($metaParts)) {
                 $description .= ' (' . implode(' • ', $metaParts) . ')';
+            }
+
+            if ($opening > 0) {
+                // Dicatat pada hari terakhir sebelum bulan transaksi pertama.
+                $openingDate = Carbon::parse($lastValidDate)->startOfMonth()->subDay();
+                $normalized[] = [
+                    'sheet' => $sheetTag,
+                    'transaction_date' => $openingDate->toDateString(),
+                    'type' => 'pemasukan',
+                    'category' => self::OPENING_CATEGORY,
+                    'description' => 'Sisa kas per ' . $openingDate->translatedFormat('j F Y'),
+                    'amount' => $opening,
+                ];
+                $opening = 0.0;
             }
 
             $normalized[] = [

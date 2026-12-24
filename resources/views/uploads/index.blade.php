@@ -13,7 +13,7 @@
 @if(request('ok'))
     <div class="notice success" role="status">
         <svg class="icon"><use href="#i-CircleCheck"/></svg>
-        <span>{{ $activeUpload?->imported_to_transactions ? 'Data sudah masuk ke buku kas.' : 'File tersimpan sebagai pratinjau. Periksa isinya sebelum memasukkan transaksi ke buku kas.' }}</span>
+        <span>{{ $activeUpload?->imported_to_transactions ? 'Data sudah masuk ke buku kas.'.((int) request('lewat') > 0 ? ' '.(int) request('lewat').' baris dilewati karena sudah tercatat.' : '') : 'File tersimpan sebagai pratinjau. Periksa isinya sebelum memasukkan transaksi ke buku kas.' }}</span>
         <button data-dismiss class="icon-btn" aria-label="Tutup"><svg class="icon"><use href="#i-X"/></svg></button>
     </div>
 @endif
@@ -54,7 +54,7 @@
         <details class="guide">
             <summary>Format tabel dan buku kas yang didukung</summary>
             <p>Untuk tabel biasa, gunakan kolom tanggal, tipe, kategori, keterangan, dan nominal. Templat CSV tersedia di bagian atas.</p>
-            <p>Untuk buku kas dengan lembar per bulan, gunakan kolom TANGGAL, NO BUKTI, KETERANGAN, BIDANG, MASUK, dan KELUAR. Anda dapat memilih satu lembar atau seluruhnya.</p>
+            <p>Untuk buku kas dengan lembar per bulan, gunakan kolom TANGGAL, NO BUKTI, KETERANGAN, BIDANG, MASUK, dan KELUAR. Anda dapat memilih satu lembar atau seluruhnya. Angka SALDO AKHIR pada baris BUKU KAS di lembar pertama dicatat sebagai saldo awal.</p>
         </details>
     </section>
     <section class="panel records">
