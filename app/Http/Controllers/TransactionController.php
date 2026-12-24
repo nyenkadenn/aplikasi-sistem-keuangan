@@ -6,6 +6,7 @@ use App\Models\Category;
 use App\Models\Transaction;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class TransactionController extends Controller
 {
@@ -27,8 +28,8 @@ class TransactionController extends Controller
         }
 
         if ($request->filled('q')) {
-            $q = '%' . $request->q . '%';
-            $query->where('description', 'like', $q);
+            // LIKE di PostgreSQL membedakan huruf besar dan kecil.
+            $query->whereRaw('LOWER(description) LIKE ?', ['%' . mb_strtolower($request->q) . '%']);
         }
 
         $totalNominal = (clone $query)->sum('amount');
@@ -38,17 +39,22 @@ class TransactionController extends Controller
         return view('transactions.index', compact('transactions', 'categories', 'type', 'totalNominal'));
     }
 
+    private function categoryRule(string $type): array
+    {
+        return ['required', 'integer', Rule::exists('categories', 'id')->where('type', $type)];
+    }
+
     public function store(Request $request, $type)
     {
         abort_unless(in_array($type, ['pemasukan', 'pengeluaran']), 404);
 
         $request->validate([
-            'category_id' => 'required|exists:categories,id',
-            'amount' => 'required|numeric|min:100',
+            'category_id' => $this->categoryRule($type),
+            'amount' => 'required|numeric|min:100|max:9999999999999',
             'transaction_date' => 'required|date',
             'description' => 'required|string|max:255',
             'proof_file' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048'
-        ]);
+        ], ['category_id.exists' => 'Kategori tidak sesuai dengan jenis transaksi.']);
 
         $filePath = null;
         if ($request->hasFile('proof_file')) {
@@ -75,11 +81,11 @@ class TransactionController extends Controller
     public function update(Request $request, Transaction $transaction)
     {
         $request->validate([
-            'category_id' => 'required|exists:categories,id',
-            'amount' => 'required|numeric|min:100',
+            'category_id' => $this->categoryRule($transaction->type),
+            'amount' => 'required|numeric|min:100|max:9999999999999',
             'transaction_date' => 'required|date',
             'description' => 'required|string|max:255',
-        ]);
+        ], ['category_id.exists' => 'Kategori tidak sesuai dengan jenis transaksi.']);
 
         $transaction->update([
             'category_id' => $request->category_id,

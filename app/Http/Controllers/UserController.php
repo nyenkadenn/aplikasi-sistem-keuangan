@@ -16,6 +16,7 @@ class UserController extends Controller
 
     public function store(Request $request)
     {
+        $request->merge(['username' => strtolower(trim((string) $request->username))]);
         $request->validate([
             'name' => 'required|string|max:100',
             'username' => 'required|string|max:50|unique:users',
@@ -37,6 +38,7 @@ class UserController extends Controller
 
     public function update(Request $request, User $pengguna)
     {
+        $request->merge(['username' => strtolower(trim((string) $request->username))]);
         $request->validate([
             'name' => 'required|string|max:100',
             'username' => 'required|string|max:50|unique:users,username,' . $pengguna->id,

@@ -173,7 +173,9 @@ document.addEventListener('DOMContentLoaded', function () {
                     if (fileInput.files[0] !== file) return;
                     try {
                         const data = new Uint8Array(evt.target.result);
-                        const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+                        // CSV dibaca sebagai teks UTF-8 agar 05/01/2025 dan 250.000 tidak ditafsirkan dengan format Amerika.
+                        const isText = ext === 'csv' || ext === 'txt';
+                        const workbook = XLSX.read(data, { type: 'array', cellDates: true, ...(isText ? { raw: true, codepage: 65001 } : {}) });
 
                         sheetSelector.innerHTML = '<option value="__ALL__">Semua lembar (' + workbook.SheetNames.length + ' lembar)</option>';
 

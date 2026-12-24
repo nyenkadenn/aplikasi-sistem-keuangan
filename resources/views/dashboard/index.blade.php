@@ -20,7 +20,7 @@
                 </button>
             </div>
             <strong class="amount" data-money>Rp {{ number_format($saldoKas, 0, ',', '.') }}</strong>
-            <div class="metric-foot">Seluruh periode</div>
+            <div class="metric-foot"><span>Termasuk sisa kas tahun lalu <b data-money>Rp {{ number_format($saldoLalu, 0, ',', '.') }}</b></span></div>
         </article>
         @foreach(['pemasukan', 'pengeluaran'] as $type)
             <article class="metric panel {{ $type }}">
@@ -35,6 +35,14 @@
             </article>
         @endforeach
     </section>
+    @if($anggaran['ada'])
+    <section class="panel overview" aria-label="Sisa anggaran {{ now()->year }}">
+        <div><span>Sisa anggaran tahun lalu</span><strong data-money>Rp {{ number_format($anggaran['sisa_lalu'], 0, ',', '.') }}</strong></div>
+        <div><span>Anggaran {{ now()->year }}</span><strong data-money>Rp {{ number_format($anggaran['pagu'], 0, ',', '.') }}</strong></div>
+        <div><span>Realisasi {{ now()->year }}</span><strong data-money>Rp {{ number_format($anggaran['realisasi'], 0, ',', '.') }}</strong></div>
+        <div><span><svg class="icon"><use href="#i-Wallet"/></svg>Total sisa anggaran</span><strong data-money>Rp {{ number_format($anggaran['sisa'], 0, ',', '.') }}</strong></div>
+    </section>
+    @endif
     <section class="visuals" aria-label="Grafik kas">
         <article class="panel flow">
             <div class="panel-head">

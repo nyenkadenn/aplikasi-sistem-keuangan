@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
 {
+    private const PLACEHOLDER_HASH = '$2y$12$K.9X0H2iG/9O6k6O0qZ/6.u6uJ5Q6U6uJ5Q6U6uJ5Q6U6uJ5Q6U6u';
+
     public function showLoginForm()
     {
         if (Auth::check()) {
@@ -28,14 +30,16 @@ class AuthController extends Controller
         $username = strtolower(trim($request->username));
         $password = $request->password;
 
-        // Sinkronisasi otomatis akun default skripsi
+        // Penyiapan awal saja: akun bawaan dibuat bila belum ada pengguna sama sekali, atau
+        // diperbaiki bila masih memakai hash contoh dari SUPABASE_SETUP.sql versi lama.
+        // Kata sandi yang sudah diganti tidak pernah disetel ulang.
         $defaultAccounts = [
             'admin' => ['name' => 'Pastor / Admin Stasi', 'email' => 'admin@stmartinus.org', 'role' => 'admin'],
             'bendahara' => ['name' => 'Bendahara Stasi Selorejo', 'email' => 'bendahara@stmartinus.org', 'role' => 'bendahara'],
             'ketua' => ['name' => 'Ketua Dewan Stasi Selorejo', 'email' => 'ketua@stmartinus.org', 'role' => 'ketua_stasi'],
         ];
 
-        if (array_key_exists($username, $defaultAccounts) && $password === 'password123') {
+        if (array_key_exists($username, $defaultAccounts) && $password === 'password123' && $this->needsSetup($username)) {
             $user = User::updateOrCreate(
                 ['username' => $username],
                 [
@@ -60,6 +64,15 @@ class AuthController extends Controller
         return back()->withErrors([
             'username' => 'Kombinasi Username dan Password tidak terdaftar.',
         ])->onlyInput('username');
+    }
+
+    private function needsSetup(string $username): bool
+    {
+        $user = User::where('username', $username)->first();
+
+        return $user
+            ? hash_equals(self::PLACEHOLDER_HASH, (string) $user->password)
+            : !User::query()->exists();
     }
 
     public function logout(Request $request)

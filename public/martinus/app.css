@@ -484,6 +484,7 @@ table .avatar{width:34px;height:34px}
   .filtered-total{width:100%;justify-content:space-between}
   .filtered-total strong{font-size:1.11rem}
   .overview:has(form){align-items:flex-end}
+  .overview:has(form)>div{flex:1 1 40%;padding:0;border:0}
   .overview:has(form) span{font-size:.82rem}
   .overview:has(form) strong{font-size:1rem}
   .responsive,.responsive tbody{display:block}

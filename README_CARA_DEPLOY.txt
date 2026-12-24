@@ -33,7 +33,7 @@ LANGKAH 2: UPLOAD KE GITHUB & DEPLOY KE VERCEL
 2. Buka https://vercel.com -> klik "Add New..." -> "Project" -> Import repo.
 3. Di menu "Environment Variables", Anda cukup menambahkan 2 variabel saja
    (karena host & username sudah tertanam di vercel.json!):
-   - APP_KEY     : base64:XG8d2mU9O1ZqU5+f9kXwQ6l1oV3YxP8zK7jN4eM0sT2=
+   - APP_KEY     : (Buat sendiri: jalankan `php artisan key:generate --show`; jangan dibagikan)
    - DB_PASSWORD : (Masukkan password database Supabase Anda)
 4. Klik tombol "Deploy" dan tunggu 1-2 menit. Aplikasi siap dibuka di HP!
 

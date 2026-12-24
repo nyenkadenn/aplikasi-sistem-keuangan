@@ -6,6 +6,7 @@ use App\Models\Budget;
 use App\Models\Category;
 use App\Models\Transaction;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class BudgetController extends Controller
 {
@@ -22,20 +23,33 @@ class BudgetController extends Controller
             ->groupBy('category_id')
             ->pluck('total_used', 'category_id');
 
-        $totalPagu = Budget::where('year', $year)->sum('allocated_amount');
+        $anggaran = Budget::ringkasan($year);
         $totalRealisasi = Transaction::where('type', 'pengeluaran')->whereYear('transaction_date', $year)->sum('amount');
 
-        return view('budgets.index', compact('budgets', 'categories', 'year', 'realisasiByCat', 'totalPagu', 'totalRealisasi'));
+        return view('budgets.index', compact('budgets', 'categories', 'year', 'realisasiByCat', 'anggaran', 'totalRealisasi'));
+    }
+
+    private function validateBudget(Request $request, ?Budget $budget = null): void
+    {
+        $request->validate([
+            'category_id' => [
+                'required', 'integer',
+                Rule::exists('categories', 'id')->where('type', 'pengeluaran'),
+                Rule::unique('budgets', 'category_id')
+                    ->where('year', (int) $request->input('year'))->ignore($budget?->id),
+            ],
+            'year' => 'required|digits:4|integer|min:1000',
+            'allocated_amount' => 'required|numeric|min:0|max:9999999999999',
+            'notes' => 'nullable|string'
+        ], [
+            'category_id.exists' => 'Pilih kategori pengeluaran yang tersedia.',
+            'category_id.unique' => 'Kategori ini sudah memiliki anggaran pada tahun tersebut. Ubah anggaran yang ada.',
+        ]);
     }
 
     public function store(Request $request)
     {
-        $request->validate([
-            'category_id' => 'required|exists:categories,id',
-            'year' => 'required|digits:4|integer',
-            'allocated_amount' => 'required|numeric|min:0',
-            'notes' => 'nullable|string'
-        ]);
+        $this->validateBudget($request);
 
         Budget::create($request->only('category_id', 'year', 'allocated_amount', 'notes'));
         return back()->with('success', 'Rencana Anggaran Biaya (RAB) berhasil disimpan.');
@@ -43,12 +57,7 @@ class BudgetController extends Controller
 
     public function update(Request $request, Budget $anggaran)
     {
-        $request->validate([
-            'category_id' => 'required|exists:categories,id',
-            'year' => 'required|digits:4|integer',
-            'allocated_amount' => 'required|numeric|min:0',
-            'notes' => 'nullable|string'
-        ]);
+        $this->validateBudget($request, $anggaran);
 
         $anggaran->update($request->only('category_id', 'year', 'allocated_amount', 'notes'));
         return back()->with('success', 'Alokasi RAB berhasil diperbarui.');

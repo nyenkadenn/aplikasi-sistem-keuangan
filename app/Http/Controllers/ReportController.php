@@ -21,9 +21,16 @@ class ReportController extends Controller
             return [now()->startOfYear()->toDateString(), now()->endOfYear()->toDateString()];
         }
 
-        $startDate = $request->input('start_date', now()->startOfYear()->toDateString());
-        $endDate = $request->input('end_date', now()->endOfYear()->toDateString());
-        return [$startDate, $endDate];
+        // Tanggal kosong atau tidak valid memakai awal/akhir tahun berjalan.
+        $startDate = $this->validDate($request->input('start_date')) ?? now()->startOfYear()->toDateString();
+        $endDate = $this->validDate($request->input('end_date')) ?? now()->endOfYear()->toDateString();
+        return $startDate <= $endDate ? [$startDate, $endDate] : [$endDate, $startDate];
+    }
+
+    private function validDate($value): ?string
+    {
+        return is_string($value) && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m)
+            && (int) $m[1] > 0 && checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? $value : null;
     }
 
     public function index(Request $request)
@@ -44,13 +51,18 @@ class ReportController extends Controller
 
         $totalPemasukan = $transactions->where('type', 'pemasukan')->sum('amount');
         $totalPengeluaran = $transactions->where('type', 'pengeluaran')->sum('amount');
-        $saldo = $totalPemasukan - $totalPengeluaran;
+        // Saldo awal hanya bermakna bila pemasukan dan pengeluaran ditampilkan bersama.
+        $filtered = in_array($typeFilter, ['pemasukan', 'pengeluaran'], true);
+        $saldoAwal = $filtered ? 0.0 : Transaction::saldoSebelum($startDate);
+        $saldo = $saldoAwal + $totalPemasukan - $totalPengeluaran;
 
         return view('reports.index', compact(
             'transactions',
             'totalPemasukan',
             'totalPengeluaran',
             'saldo',
+            'saldoAwal',
+            'filtered',
             'startDate',
             'endDate',
             'typeFilter'
@@ -75,7 +87,10 @@ class ReportController extends Controller
 
         $totalPemasukan = $transactions->where('type', 'pemasukan')->sum('amount');
         $totalPengeluaran = $transactions->where('type', 'pengeluaran')->sum('amount');
-        $saldo = $totalPemasukan - $totalPengeluaran;
+        // Saldo awal hanya bermakna bila pemasukan dan pengeluaran ditampilkan bersama.
+        $filtered = in_array($typeFilter, ['pemasukan', 'pengeluaran'], true);
+        $saldoAwal = $filtered ? 0.0 : Transaction::saldoSebelum($startDate);
+        $saldo = $saldoAwal + $totalPemasukan - $totalPengeluaran;
 
         $ketuaUser = User::where('role', 'ketua_stasi')->first();
         $bendaharaUser = User::where('role', 'bendahara')->first();
@@ -85,6 +100,8 @@ class ReportController extends Controller
             'totalPemasukan',
             'totalPengeluaran',
             'saldo',
+            'saldoAwal',
+            'filtered',
             'startDate',
             'endDate',
             'ketuaUser',

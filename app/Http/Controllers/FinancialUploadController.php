@@ -120,10 +120,13 @@ class FinancialUploadController extends Controller
                     'total_pemasukan' => 0,
                     'total_pengeluaran' => 0,
                     'rows_json' => [],
-                    'imported_to_transactions' => ($importMode === 'import_now') ? DB::raw('true') : DB::raw('false'),
+                    'imported_to_transactions' => DB::raw('false'),
                 ]);
             } else {
-                $upload = FinancialUpload::findOrFail($uploadId);
+                $upload = FinancialUpload::lockForUpdate()->findOrFail($uploadId);
+                if ($upload->imported_to_transactions) {
+                    throw new \RuntimeException('Data file ini sudah masuk ke buku kas.');
+                }
             }
 
             if (!empty($normalizedChunk)) {
@@ -133,17 +136,19 @@ class FinancialUploadController extends Controller
                 $addIn = collect($normalizedChunk)->where('type', 'pemasukan')->sum('amount');
                 $addOut = collect($normalizedChunk)->where('type', 'pengeluaran')->sum('amount');
 
-                if ($importMode === 'import_now') {
-                    $this->insertRowsToTransactions($normalizedChunk);
-                }
-
                 $upload->update([
                     'total_rows' => count($mergedRows),
                     'total_pemasukan' => (float) $upload->total_pemasukan + $addIn,
                     'total_pengeluaran' => (float) $upload->total_pengeluaran + $addOut,
                     'rows_json' => $mergedRows,
-                    'imported_to_transactions' => ($importMode === 'import_now') ? DB::raw('true') : DB::raw('false'),
                 ]);
+            }
+
+            // Masuk buku kas sekaligus setelah paket terakhir, supaya unggahan yang terputus
+            // tidak meninggalkan sebagian transaksi yang lalu tercatat ganda saat diulang.
+            if ($isLast && $importMode === 'import_now' && $upload->total_rows > 0) {
+                $this->insertRowsToTransactions($upload->rows_json);
+                $upload->update(['imported_to_transactions' => DB::raw('true')]);
             }
 
             // Jika seluruh chunk selesai tapi ternyata 0 transaksi valid, hapus record kosong & beri pesan jelas
@@ -285,6 +290,11 @@ class FinancialUploadController extends Controller
 
         DB::beginTransaction();
         try {
+            // Kunci baris agar klik ganda tidak mengimpor dua kali.
+            if (FinancialUpload::lockForUpdate()->findOrFail($upload->id)->imported_to_transactions) {
+                DB::rollBack();
+                return back()->with('error', 'Data dari file ini sudah pernah diimpor ke transaksi kas utama.');
+            }
             $this->insertRowsToTransactions($rows);
             $upload->update(['imported_to_transactions' => DB::raw('true')]);
             DB::commit();
@@ -563,7 +573,8 @@ class FinancialUploadController extends Controller
 
             $sheetTag = $lower['sheet'] ?? ($lower['_sheet'] ?? '');
 
-            $joinedRow = strtolower(implode(' ', array_values($lower)));
+            // Nama lembar tidak ikut diperiksa; lembar bernama "Buku Kas" bukan baris judul.
+            $joinedRow = strtolower(implode(' ', array_diff_key($lower, ['sheet' => 1, '_sheet' => 1])));
             if (
                 str_contains($joinedRow, 'sub total') ||
                 str_contains($joinedRow, 'subtotal') ||
@@ -762,10 +773,26 @@ class FinancialUploadController extends Controller
             if ($yr < 100) {
                 $yr += 2000;
             }
-            if ($m[2] <= 12) {
+            if (checkdate((int) $m[2], (int) $m[1], $yr)) {
                 return sprintf('%04d-%02d-%02d', $yr, (int) $m[2], (int) $m[1]);
             }
         }
+
+        // Angka pendek (mis. "5" atau "2025") bukan tanggal lengkap.
+        if (ctype_digit($val) && strlen($val) < 8) {
+            return null;
+        }
+
+        // Nama bulan Indonesia, mis. "5 Agustus 2025" atau "17 Des 2025".
+        $val = preg_replace_callback('/[a-z]+/i', fn ($m) => [
+            'januari' => 'January', 'februari' => 'February', 'pebruari' => 'February', 'maret' => 'March',
+            'mei' => 'May', 'juni' => 'June', 'juli' => 'July', 'agustus' => 'August', 'agu' => 'August',
+            'ags' => 'August', 'agt' => 'August', 'september' => 'September', 'oktober' => 'October',
+            'okt' => 'October', 'nopember' => 'November', 'nop' => 'November', 'desember' => 'December',
+            'des' => 'December', 'senin' => '', 'selasa' => '', 'rabu' => '', 'kamis' => '', 'jumat' => '',
+            'sabtu' => '', 'minggu' => '',
+        ][strtolower($m[0])] ?? $m[0], $val);
+        $val = trim($val, " ,");
 
         try {
             return Carbon::parse($val)->toDateString();

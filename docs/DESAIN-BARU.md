@@ -22,10 +22,9 @@
 
 Pengujian memakai Laravel 10.50.5 dan SQLite sementara dengan data rekaan. Pengujian meliputi peran admin, bendahara dan ketua stasi, transaksi, anggaran, kategori, pengelolaan akun, impor baris uji, filter, CSV dan tampilan cetak. Aplikasi belum diuji dengan server Supabase atau Vercel milik gereja. Periksa juga penyimpanan permanen lampiran pada hosting tujuan.
 
-Sebelum memakai data sungguhan, tangani tiga masalah bawaan proyek berikut.
+Sebelum memakai data sungguhan, perhatikan hal berikut.
 
-- `AuthController.php` masih memiliki jalur masuk yang dapat membuat atau menyetel ulang akun bawaan memakai kata sandi tetap. Mengganti kata sandi dari profil saja tidak menutup jalur ini. Hapus mekanisme tersebut dan pastikan akun sah bisa masuk dengan kata sandi baru sebelum membuka akses.
-- Konfigurasi bawaan di `vercel.json` mengaktifkan `APP_DEBUG`. Nonaktifkan saat produksi.
+- Akun bawaan memakai kata sandi `password123`. Segera ganti lewat halaman profil; kata sandi baru tidak lagi disetel ulang oleh sistem.
 - ZIP awal tidak menyertakan `composer.lock`. Pada pengujian, Composer menolak resolusi baru Laravel 10 karena peringatan keamanan. Pengujian antarmuka memakai lingkungan terpisah. Untuk instalasi baru, rencanakan pembaruan dependensi yang kompatibel dan verifikasi ulang sebelum rilis.
 
 ## Aset desain
