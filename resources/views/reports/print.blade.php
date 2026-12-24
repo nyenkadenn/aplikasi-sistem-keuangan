@@ -13,8 +13,9 @@
         .no-print { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 16px auto; }
         button { border: 1px solid #dedad8; background:white; padding: 11px 18px; border-radius: 8px; cursor: pointer; font-weight: 600; }
         button:first-child { background: #78263b; color: white; border-color: #78263b; }
-        .kop-wrapper { display:flex; justify-content:center; align-items:center; gap:20px; border-bottom:3px double #6c2638; padding-bottom:14px; }
-        .kop-logo { height:84px; width:84px; }
+        .kop-wrapper { display:grid; grid-template-columns:84px 1fr 84px; align-items:start; gap:20px; border-bottom:3px double #6c2638; padding-bottom:14px; }
+        .kop-logo { display:block; height:84px; width:84px; object-fit:contain; }
+        .kop-text { align-self:center; }
         .kop-text,.judul-laporan,.text-center { text-align:center; }
         .kop-text h2 { font: bold 16pt Georgia, serif; color:#622235; margin:0 0 4px; }
         .kop-text .sub { margin:3px 0; }
