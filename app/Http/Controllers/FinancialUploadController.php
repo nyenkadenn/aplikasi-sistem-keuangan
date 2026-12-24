@@ -15,6 +15,19 @@ class FinancialUploadController extends Controller
 {
     private const OPENING_CATEGORY = 'Saldo Awal';
 
+    /** Literal '1'/'0' diterima PostgreSQL untuk kolom boolean maupun smallint. */
+    private static function flag(bool $value): \Illuminate\Contracts\Database\Query\Expression
+    {
+        return DB::raw($value ? "'1'" : "'0'");
+    }
+
+    private function markImported(FinancialUpload $upload): void
+    {
+        // Lewat query langsung: Eloquent menganggap dua ekspresi mentah pada kolom boolean sama
+        // sehingga perubahan pada model yang baru dibuat tidak tersimpan.
+        FinancialUpload::whereKey($upload->id)->update(['imported_to_transactions' => self::flag(true)]);
+    }
+
     private function ensureTableExists(): void
     {
         try {
@@ -123,7 +136,7 @@ class FinancialUploadController extends Controller
                     'total_pemasukan' => 0,
                     'total_pengeluaran' => 0,
                     'rows_json' => [],
-                    'imported_to_transactions' => DB::raw('false'),
+                    'imported_to_transactions' => self::flag(false),
                 ]);
             } else {
                 $upload = FinancialUpload::lockForUpdate()->findOrFail($uploadId);
@@ -151,7 +164,7 @@ class FinancialUploadController extends Controller
             // tidak meninggalkan sebagian transaksi yang lalu tercatat ganda saat diulang.
             if ($isLast && $importMode === 'import_now' && $upload->total_rows > 0) {
                 $skipped = $this->insertRowsToTransactions($upload->rows_json);
-                $upload->update(['imported_to_transactions' => DB::raw('true')]);
+                $this->markImported($upload);
             }
 
             // Jika seluruh chunk selesai tapi ternyata 0 transaksi valid, hapus record kosong & beri pesan jelas
@@ -269,7 +282,7 @@ class FinancialUploadController extends Controller
                 'total_pemasukan' => $totalPemasukan,
                 'total_pengeluaran' => $totalPengeluaran,
                 'rows_json' => $rows,
-                'imported_to_transactions' => $imported ? DB::raw('true') : DB::raw('false'),
+                'imported_to_transactions' => self::flag($imported),
             ]);
 
             DB::commit();
@@ -300,7 +313,7 @@ class FinancialUploadController extends Controller
                 return back()->with('error', 'Data dari file ini sudah pernah diimpor ke transaksi kas utama.');
             }
             $skipped = $this->insertRowsToTransactions($rows);
-            $upload->update(['imported_to_transactions' => DB::raw('true')]);
+            $this->markImported($upload);
             DB::commit();
 
             return redirect()->route('uploads.index', ['view' => $upload->id, 'ok' => 1, 'lewat' => $skipped]);
