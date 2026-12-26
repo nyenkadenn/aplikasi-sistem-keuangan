@@ -169,6 +169,21 @@
         });
     });
 
+    const quick = $('[data-quick]');
+    if (quick) {
+        quick.addEventListener('change', e => {
+            const part = name => $(`[data-part=${name}]`, quick);
+            if (e.target !== part('day')) part('day').value = '';
+            const year = part('year').value;
+            const month = part('month').value;
+            const day = part('day').value;
+            const date = (m, d) => [year.padStart(4, '0'), String(m).padStart(2, '0'), String(d).padStart(2, '0')].join('-');
+            const form = quick.closest('form');
+            form.elements.start_date.value = date(month || 1, day || 1);
+            form.elements.end_date.value = date(month || 12, day || new Date(year, month || 12, 0).getDate());
+            form.submit();
+        });
+    }
     all('[data-dates]').forEach(form => {
         const start = form.elements.start_date;
         const end = form.elements.end_date;

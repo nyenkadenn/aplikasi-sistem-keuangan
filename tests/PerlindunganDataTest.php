@@ -207,6 +207,21 @@ class PerlindunganDataTest extends TestCase
         }
     }
 
+    public function test_filter_cepat_laporan_mengikuti_periode(): void
+    {
+        $this->sebagai('ketua');
+        foreach ([
+            ['2028-02-01', '2028-02-29', null, 2],
+            ['2028-02-29', '2028-02-29', 29, 2],
+            ['2028-01-01', '2028-12-31', null, null],
+            ['2028-02-01', '2028-02-28', null, null],
+        ] as [$awal, $akhir, $hari, $bulan]) {
+            $this->get("/laporan?start_date=$awal&end_date=$akhir")->assertOk()
+                ->assertViewHas('pilihan', fn ($pilihan) => $pilihan['hari'] === $hari && $pilihan['bulan'] === $bulan && $pilihan['tahun'] === 2028)
+                ->assertViewHas('tahun', fn ($tahun) => $tahun->contains(2028));
+        }
+    }
+
     public function test_admin_terakhir_tidak_dapat_turun_peran(): void
     {
         $admin = $this->sebagai('admin');

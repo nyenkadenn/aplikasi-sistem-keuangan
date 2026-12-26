@@ -373,16 +373,29 @@ dialog::backdrop{background:#281b2390;backdrop-filter:blur(2px)}
 .filtered-total strong{font-size:var(--t-head);letter-spacing:-.035em}
 .count{color:#615b60;font-size:var(--t-small);font-weight:520;letter-spacing:0;display:inline-block;vertical-align:middle;background:var(--soft);border-radius:6px;padding:4px 9px}
 h2 .count{margin-left:8px}
-.records .panel-head,.report-filter .panel-head{flex-wrap:wrap}
+.records .panel-head{flex-wrap:wrap}
 .records .panel-head>*{overflow-wrap:anywhere}
 .records .panel-head .actions{flex-shrink:0}
-.report-filter .filters{padding-top:0}
+.quick-period{flex:1 0 100%;display:flex;align-items:center;gap:10px}
+.quick-period span{font-size:var(--t-text);font-weight:550;color:var(--text);margin-right:4px}
+.quick-period select{width:auto}
+.report-head{text-align:center;padding:24px 22px 18px;margin-inline:24px;border-bottom:1px solid var(--line)}
+.report-head p{color:var(--muted);margin-top:3px}
+.report-totals{display:flex;flex-wrap:wrap;gap:20px;margin:0;padding:22px 24px 8px;--tone:#59636f}
+.report-totals div{flex:1 1 150px;display:flex;flex-direction:column;justify-content:space-between}
+.report-totals .akhir{--tone:var(--wine)}
+.report-totals dt{font-size:var(--t-text);font-weight:530;color:var(--text)}
+.report-totals dd{margin:7px 0 0;padding:7px 0 7px 14px;border-left:4px solid var(--tone);color:var(--tone);font-size:var(--t-head);font-weight:620;white-space:nowrap;font-variant-numeric:tabular-nums}
 .row-index{color:var(--muted);font-size:var(--t-text)}
 td.row-index:not(.num,.nowrap){min-width:0;width:58px}
 td.manage:not(.num,.nowrap){width:1%}
 td small .icon{width:14px;margin-right:5px}
 td.lead{max-width:370px}
-.ledger td{font-size:var(--t-text)}
+.ledger td,.ledger th{border:1px solid var(--line);padding-block:11px}
+.ledger :is(td,th):first-child{border-left:0}
+.ledger :is(td,th):last-child{border-right:0}
+.ledger th{background:var(--soft);text-align:center;color:var(--text)}
+.ledger tfoot .num{text-align:right;color:var(--ink)}
 table .avatar{width:34px;height:34px}
 .ledger .num{font-size:var(--t-text)}
 .import form{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);align-items:center;gap:26px;padding:0 24px 21px}
@@ -417,9 +430,8 @@ table .avatar{width:34px;height:34px}
 }
 @media(max-width:740px){
   .filters,.import form,.guide{padding-inline:16px}
-  .report-filter .switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));text-align:center;width:100%}
   .report-filter .field,.filters .field{flex-basis:38%}
-  .report-filter .field:nth-child(3),.report-filter .btn{flex-basis:100%}
+  .report-filter .field:nth-child(4),.report-filter .btn{flex-basis:100%}
   .filters .actions .primary{flex:1}
   .filtered-total{width:100%;justify-content:space-between}
   .filtered-total strong{font-size:var(--t-head)}
@@ -539,9 +551,14 @@ td strong.red{color:#ad3131}
   .responsive.entries tr td.when{grid-column:1;grid-row:2}
   .responsive.entries tr td.cat{grid-column:1;grid-row:3}
   .responsive.entries tr td.manage{position:static;grid-column:2;grid-row:2/4;align-self:end;justify-self:end;margin:0 -8px -6px 0}
-  .responsive.entries tr td.running{grid-column:2;grid-row:2;text-align:right}
-  .responsive.entries tr td.running:before{content:'Saldo ';color:var(--muted)}
-  .running strong{font-weight:500;color:var(--text)}
+  .responsive.entries tr td.bidang{grid-column:2;grid-row:2;text-align:right}
+  .ledger tfoot{display:none}
+  .quick-period{display:grid;grid-template-columns:4fr 6fr 5fr;gap:8px}
+  .quick-period span{grid-column:1/-1;margin:0 0 -2px}
+  .quick-period select{width:100%;min-width:0}
+  .report-head{margin-inline:16px;padding-inline:0}
+  .report-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px;padding:18px 16px 6px}
+  .report-totals dd{padding-left:10px;font-size:var(--t-lead)}
   .responsive.entries tr td:is(.nil,.wide-only){display:none}
   .responsive.entries tr td.empty{grid-column:1/-1}
   /* Kategori, pengguna, unggahan: keterangan singkat berjajar. */

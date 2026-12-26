@@ -3,27 +3,32 @@
 namespace App\Http\Controllers;
 
 use App\Models\Transaction;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 
 class ReportController extends Controller
 {
     private function resolveDates(Request $request): array
     {
-        $preset = $request->input('preset');
-        if ($preset === 'hari_ini') {
-            return [now()->toDateString(), now()->toDateString()];
-        } elseif ($preset === 'minggu_ini') {
-            return [now()->startOfWeek()->toDateString(), now()->endOfWeek()->toDateString()];
-        } elseif ($preset === 'bulan_ini') {
-            return [now()->startOfMonth()->toDateString(), now()->endOfMonth()->toDateString()];
-        } elseif ($preset === 'tahun_ini') {
-            return [now()->startOfYear()->toDateString(), now()->endOfYear()->toDateString()];
-        }
-
         // Tanggal kosong atau tidak valid memakai awal/akhir tahun berjalan.
         $startDate = $this->validDate($request->input('start_date')) ?? now()->startOfYear()->toDateString();
         $endDate = $this->validDate($request->input('end_date')) ?? now()->endOfYear()->toDateString();
         return $startDate <= $endDate ? [$startDate, $endDate] : [$endDate, $startDate];
+    }
+
+    /** Hari, bulan, dan tahun yang tampil terpilih di filter cepat untuk periode ini. */
+    private function pilihanCepat(string $startDate, string $endDate): array
+    {
+        $awal = Carbon::parse($startDate);
+        $sehari = $startDate === $endDate;
+        $sebulan = $awal->day === 1 && $endDate === $awal->copy()->endOfMonth()->toDateString();
+
+        return [
+            'hari' => $sehari ? $awal->day : null,
+            'bulan' => $sehari || $sebulan ? $awal->month : null,
+            'tahun' => $awal->year,
+            'jumlah_hari' => $awal->daysInMonth,
+        ];
     }
 
     public function index(Request $request)
@@ -49,6 +54,10 @@ class ReportController extends Controller
         $saldoAwal = $filtered ? 0.0 : Transaction::saldoSebelum($startDate);
         $saldo = $saldoAwal + $totalPemasukan - $totalPengeluaran;
 
+        $tahun = Transaction::selectRaw('DISTINCT EXTRACT(YEAR FROM transaction_date) AS tahun')->pluck('tahun')
+            ->push(now()->year, substr($startDate, 0, 4))->map(fn ($y) => (int) $y)->unique()->sortDesc();
+        $pilihan = $this->pilihanCepat($startDate, $endDate);
+
         return view('reports.index', compact(
             'transactions',
             'totalPemasukan',
@@ -58,7 +67,9 @@ class ReportController extends Controller
             'filtered',
             'startDate',
             'endDate',
-            'typeFilter'
+            'typeFilter',
+            'tahun',
+            'pilihan'
         ));
     }
 
