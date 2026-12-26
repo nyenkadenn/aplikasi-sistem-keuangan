@@ -81,7 +81,7 @@ class AuthController extends Controller
         DB::table('login_attempts')->insert($asal + ['created_at' => now()]);
 
         return back()->withErrors([
-            'username' => 'Nama pengguna atau kata sandi salah.',
+            'username' => 'Username atau kata sandi salah.',
         ])->onlyInput('username');
     }
 

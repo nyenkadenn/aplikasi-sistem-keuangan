@@ -191,7 +191,7 @@ class PerlindunganDataTest extends TestCase
         $this->post('/login', ['username' => 'admin', 'password' => 'sandi-benar'])->assertRedirect('/dashboard');
 
         $this->assertSame([], DB::select("SELECT relname FROM pg_class WHERE relkind = 'r' AND NOT relrowsecurity
-            AND relname IN ('users', 'categories', 'budgets', 'transactions', 'financial_uploads', 'transaction_proofs', 'login_attempts')"));
+            AND relname IN ('users', 'categories', 'budgets', 'transactions', 'financial_uploads', 'transaction_proofs', 'login_attempts', 'penanggung_jawab')"));
         $this->get('/transaksi/pemasukan')->assertOk();
     }
 
@@ -293,6 +293,33 @@ class PerlindunganDataTest extends TestCase
         $simpan('pemasukan', [$masuk => '900000'])->assertSessionHasNoErrors();
         $this->assertSame($lalu['pagu'] + 700000.0, Budget::ringkasan(2031)['pagu']);
         $this->get('/anggaran?year=2031&type=pemasukan')->assertOk()->assertSee('value="900000"', false);
+    }
+
+    public function test_nama_penanggung_jawab_tampil_di_cetakan(): void
+    {
+        $this->sebagai('bendahara');
+        $this->put('/profile/penanggung-jawab', ['ketua' => 'X'])->assertForbidden();
+        $this->get('/laporan/cetak')->assertOk()->assertSee('(______________________)');
+
+        $this->sebagai('admin');
+        $this->put('/profile/penanggung-jawab', ['bendahara_1' => 'Nama Uji', 'bendahara_2' => '', 'ketua' => ''])->assertSessionHasNoErrors();
+        $this->get('/profile')->assertOk()->assertSee('value="Nama Uji"', false);
+        $cetak = $this->get('/laporan/cetak')->assertOk()->assertSee('(Nama Uji)')->getContent();
+        $this->assertSame(2, substr_count($cetak, '(______________________)'));
+    }
+
+    public function test_pencarian_kategori_dan_pengguna(): void
+    {
+        $this->sebagai('admin');
+        $kategori = Category::create(['name' => 'Uji Cari', 'type' => 'pemasukan']);
+        $this->catat(['category_id' => $kategori->id, 'bidang' => 'Sarpras']);
+        $this->get('/kategori?q=UJI+cari&per_page=25')->assertOk()->assertSee('Sarpras')->assertSee('Rp 5.000')
+            ->assertViewHas('categories', fn ($c) => $c->total() === 1 && $c->perPage() === 25);
+        $this->get('/pengguna?q=BENDAHARA')->assertOk()->assertViewHas('users', fn ($u) => $u->total() === 1);
+        foreach (['q[]=x', 'q=%FF', 'per_page=abc', 'per_page[]=1'] as $query) {
+            $this->get('/kategori?' . $query)->assertOk();
+            $this->get('/pengguna?' . $query)->assertOk();
+        }
     }
 
     public function test_admin_terakhir_tidak_dapat_turun_peran(): void

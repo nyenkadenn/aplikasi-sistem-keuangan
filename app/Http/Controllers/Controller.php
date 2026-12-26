@@ -6,7 +6,9 @@ use App\Models\Transaction;
 use Carbon\Carbon;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Foundation\Validation\ValidatesRequests;
+use Illuminate\Http\Request;
 use Illuminate\Routing\Controller as BaseController;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -14,11 +16,39 @@ class Controller extends BaseController
 {
     use AuthorizesRequests, ValidatesRequests;
 
+    protected const JABATAN = ['bendahara_1' => 'Bendahara I', 'bendahara_2' => 'Bendahara II', 'ketua' => 'Ketua Stasi'];
+
     /** Tanggal YYYY-MM-DD yang benar-benar ada, atau null. */
     protected function validDate($value): ?string
     {
         return is_string($value) && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m)
             && (int) $m[1] > 0 && checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? $value : null;
+    }
+
+    /** Kata pencarian dalam bentuk pola LIKE, atau null bila kosong atau salah tulis. */
+    protected function polaCari(Request $request): ?string
+    {
+        $q = $request->query('q');
+        if (!is_string($q) || $q === '' || !preg_match('/^[^\0]*$/u', $q)) {
+            $request->query->remove('q');
+            return null;
+        }
+
+        // LIKE di PostgreSQL membedakan huruf besar dan kecil.
+        return '%' . mb_strtolower($q) . '%';
+    }
+
+    protected function barisPerHalaman(Request $request): int
+    {
+        return in_array($request->query('per_page'), ['25', '50'], true) ? (int) $request->query('per_page') : 10;
+    }
+
+    /** Nama di bawah laporan cetak; yang kosong dicetak sebagai garis untuk diisi tangan. */
+    protected function penanggungJawab(): Collection
+    {
+        $nama = Schema::hasTable('penanggung_jawab') ? DB::table('penanggung_jawab')->pluck('nama', 'jabatan') : collect();
+
+        return collect(self::JABATAN)->map(fn ($label, $kunci) => ['jabatan' => $label, 'nama' => $nama[$kunci] ?? null]);
     }
 
     /** Isi filter cepat (partials.quick-period): hari, bulan, dan tahun yang cocok dengan periode ini. */
@@ -45,14 +75,16 @@ class Controller extends BaseController
         $belumTerkunci = "FROM pg_class WHERE relkind = 'r' AND NOT relrowsecurity
             AND relnamespace = current_schema()::regnamespace AND relowner = (SELECT oid FROM pg_roles WHERE rolname = current_user)
             AND relname IN ('users', 'categories', 'budgets', 'transactions', 'financial_uploads', 'cadangan_transaksi',
-                'settings', 'transaction_attachments', 'migrations', 'transaction_proofs', 'login_attempts')";
+                'settings', 'transaction_attachments', 'migrations', 'transaction_proofs', 'login_attempts', 'penanggung_jawab')";
 
-        if (Schema::hasTable('transaction_proofs') && Schema::hasTable('login_attempts')
+        if (Schema::hasTable('transaction_proofs') && Schema::hasTable('login_attempts') && Schema::hasTable('penanggung_jawab')
             && DB::select("SELECT 1 {$belumTerkunci} LIMIT 1") === []) {
             return;
         }
 
+        // Kunci: dua orang yang masuk bersamaan tidak boleh membuat tabel yang sama sekaligus.
         DB::unprepared("
+            SELECT pg_advisory_xact_lock(5120);
             CREATE TABLE IF NOT EXISTS transaction_proofs (
                 transaction_id BIGINT PRIMARY KEY REFERENCES transactions(id) ON DELETE CASCADE,
                 mime VARCHAR(100) NOT NULL,
@@ -62,6 +94,10 @@ class Controller extends BaseController
                 username VARCHAR(255) NOT NULL,
                 ip VARCHAR(45) NOT NULL,
                 created_at TIMESTAMP NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS penanggung_jawab (
+                jabatan VARCHAR(20) PRIMARY KEY,
+                nama VARCHAR(100) NOT NULL
             );
             DO \$\$
             DECLARE tabel regclass;

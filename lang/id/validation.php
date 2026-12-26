@@ -53,7 +53,7 @@ return [
         'start_date' => 'tanggal awal',
         'transaction_date' => 'tanggal transaksi',
         'type' => 'jenis transaksi',
-        'username' => 'nama pengguna',
+        'username' => 'username',
         'year' => 'tahun',
     ],
 ];

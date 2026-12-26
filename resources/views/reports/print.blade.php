@@ -104,8 +104,8 @@
         <p class="mengetahui">Mengetahui,</p>
         <table class="ttd-table">
             <tr>
-                @foreach(['Bendahara I', 'Bendahara II', 'Ketua Stasi'] as $jabatan)
-                <td>{{ $jabatan }}<div class="nama">(______________________)</div></td>
+                @foreach($penanggungJawab as $p)
+                <td>{{ $p['jabatan'] }}<div class="nama">({{ $p['nama'] ?? '______________________' }})</div></td>
                 @endforeach
             </tr>
         </table>

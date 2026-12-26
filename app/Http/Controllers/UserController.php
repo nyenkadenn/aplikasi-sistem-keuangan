@@ -9,10 +9,14 @@ use Illuminate\Validation\ValidationException;
 
 class UserController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $users = User::latest()->paginate(10);
-        return view('users.index', compact('users'));
+        $perPage = $this->barisPerHalaman($request);
+        $pola = $this->polaCari($request);
+        $users = User::when($pola, fn ($query) => $query->whereRaw("LOWER(CONCAT(name, ' ', username)) LIKE ?", [$pola]))
+            ->latest()->latest('id')->paginate($perPage);
+
+        return view('users.index', compact('users', 'perPage'));
     }
 
     public function store(Request $request)

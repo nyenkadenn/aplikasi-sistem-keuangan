@@ -74,7 +74,10 @@ class ReportController extends Controller
         $totalPengeluaran = $transactions->where('type', 'pengeluaran')->sum('amount');
         $filtered = in_array($typeFilter, ['pemasukan', 'pengeluaran'], true);
 
+        $penanggungJawab = $this->penanggungJawab();
+
         return view('reports.print', compact(
+            'penanggungJawab',
             'transactions',
             'totalPemasukan',
             'totalPengeluaran',

@@ -20,7 +20,6 @@ class TransactionController extends Controller
             'start_date' => $this->validDate($request->start_date) !== null,
             'end_date' => $this->validDate($request->end_date) !== null,
             'category_id' => filter_var($request->category_id, FILTER_VALIDATE_INT) !== false,
-            'q' => is_string($request->q) && preg_match('/^[^\0]*$/u', $request->q),
         ];
         foreach (array_keys($valid, false) as $name) {
             $request->query->remove($name);
@@ -39,9 +38,8 @@ class TransactionController extends Controller
             $query->where('category_id', $request->category_id);
         }
 
-        if ($request->filled('q')) {
-            // LIKE di PostgreSQL membedakan huruf besar dan kecil.
-            $query->whereRaw('LOWER(description) LIKE ?', ['%' . mb_strtolower($request->q) . '%']);
+        if ($pola = $this->polaCari($request)) {
+            $query->whereRaw('LOWER(description) LIKE ?', [$pola]);
         }
 
         $totalNominal = (clone $query)->sum('amount');

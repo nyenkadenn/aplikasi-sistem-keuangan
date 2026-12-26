@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
+use App\Models\Transaction;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
@@ -10,12 +11,22 @@ class CategoryController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Category::withCount('transactions');
+        $query = Category::withCount('transactions')->withSum('transactions', 'amount')->withMax('transactions', 'transaction_date');
+        if ($pola = $this->polaCari($request)) {
+            $query->whereRaw("LOWER(CONCAT(name, ' ', description)) LIKE ?", [$pola]);
+        }
         if ($request->filled('type') && in_array($request->type, ['pemasukan', 'pengeluaran'])) {
             $query->where('type', $request->type);
         }
-        $categories = $query->latest()->paginate(10);
-        return view('categories.index', compact('categories'));
+        $perPage = $this->barisPerHalaman($request);
+        $categories = $query->latest()->latest('id')->paginate($perPage);
+
+        // Kategori tidak punya bidang sendiri; yang ditampilkan adalah bidang pada transaksinya.
+        $bidang = Transaction::whereIn('category_id', $categories->modelKeys())->where('description', 'like', '%Bidang: %')
+            ->distinct()->get(['category_id', 'description'])->groupBy('category_id')
+            ->map(fn ($rows) => $rows->pluck('bidang')->filter()->unique(fn ($b) => mb_strtolower($b))->sort()->implode(', '));
+
+        return view('categories.index', compact('categories', 'perPage', 'bidang'));
     }
 
     public function store(Request $request)

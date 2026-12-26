@@ -63,6 +63,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'index'])->name('profile.index');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
+    Route::put('/profile/penanggung-jawab', [ProfileController::class, 'updateSigners'])->middleware('role:admin')->name('profile.signers');
 
     Route::middleware(['role:admin,bendahara'])->group(function () {
         Route::get('/transaksi/{type}', [TransactionController::class, 'index'])->name('transactions.index');

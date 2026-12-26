@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
@@ -11,7 +12,24 @@ class ProfileController extends Controller
     public function index()
     {
         $user = auth()->user();
-        return view('profile.index', compact('user'));
+        $penanggungJawab = $user->role === 'admin' ? $this->penanggungJawab() : null;
+
+        return view('profile.index', compact('user', 'penanggungJawab'));
+    }
+
+    public function updateSigners(Request $request)
+    {
+        $data = $request->validate(array_map(fn () => 'nullable|string|max:100', self::JABATAN), [], self::JABATAN);
+
+        $this->siapkanTabel();
+        DB::transaction(function () use ($data) {
+            DB::table('penanggung_jawab')->delete();
+            foreach (array_filter($data, 'filled') as $jabatan => $nama) {
+                DB::table('penanggung_jawab')->insert(compact('jabatan', 'nama'));
+            }
+        });
+
+        return back()->with('success', 'Nama penanggung jawab laporan berhasil disimpan.');
     }
 
     public function update(Request $request)
