@@ -45,6 +45,16 @@ class Transaction extends Model
         return self::pisahKeterangan((string) $this->description)[1];
     }
 
+    public function getBidangAttribute(): string
+    {
+        return preg_match('/[(•] ?Bidang: ([^()]*)\)$/u', (string) $this->description, $m) ? $m[1] : '';
+    }
+
+    public function getKeteranganTanpaBidangAttribute(): string
+    {
+        return preg_replace('/ • Bidang: [^()]*(?=\)$)|\s*\(Bidang: [^()]*\)$/u', '', (string) $this->description);
+    }
+
     public static function pisahKeterangan(string $text): array
     {
         if (!preg_match('/^(.+?)\s*\(((?:Bukti #|Bidang: )[^()]*)\)$/u', $text, $m)) {

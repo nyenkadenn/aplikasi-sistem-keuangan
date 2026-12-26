@@ -6,34 +6,41 @@
     <link rel="icon" type="image/png" href="{{ route('app.favicon') }}">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <style>
-        @page { size: A4 landscape; margin: 13mm; }
+        @page { size: A4; margin: 13mm; }
         * { box-sizing: border-box; }
         body { color: #212126; background: #f7f6f5; font: 10pt/1.42 Arial, sans-serif; margin: 0; }
-        .paper { margin: 20px auto; max-width: 1160px; min-width: 950px; padding: 32px; background: white; }
+        .paper { margin: 20px auto; width: 800px; padding: 32px; background: white; }
         .no-print { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 16px auto; }
         button { border: 1px solid #dedad8; background:white; padding: 11px 18px; border-radius: 8px; cursor: pointer; font-weight: 600; }
         button:first-child { background: #8e1f2a; color: white; border-color: #8e1f2a; }
-        .kop-wrapper { display:grid; grid-template-columns:84px 1fr 84px; align-items:start; gap:20px; border-bottom:3px double #8e1f2a; padding-bottom:14px; }
-        .kop-logo { display:block; height:84px; width:84px; object-fit:contain; }
+        .kop-wrapper { display:grid; grid-template-columns:96px 1fr 96px; align-items:start; gap:12px; border-bottom:2px solid #c3cbd6; padding-bottom:20px; }
+        .kop-logo { display:block; height:96px; width:96px; object-fit:contain; }
         .kop-text { align-self:center; }
         .kop-text,.judul-laporan,.text-center { text-align:center; }
-        .kop-text h2 { font: bold 16pt Georgia, serif; color:#8e1f2a; margin:0 0 4px; }
-        .kop-text .sub { margin:3px 0; }
+        .kop-text h1 { font-size:14pt; line-height:1.35; margin:0 0 6px; text-transform:uppercase; }
+        .kop-text p { margin:2px 0; }
         .judul-laporan { margin:18px auto; }
-        .judul-laporan h3 { font-size:13pt; margin:0; }
+        .judul-laporan h2 { font-size:14pt; margin:0; }
         .judul-laporan p { margin:4px auto; }
         table { width:100%; border-collapse: collapse; font-size: 9pt; font-variant-numeric: tabular-nums; }
-        .data-table th,.data-table td { border:1px solid #c6c2c3; padding:6px 7px; overflow-wrap:anywhere; }
-        .data-table th { background:#f6f2f1; }
+        .data-table th,.data-table td { border:1px solid #c3cbd6; padding:6px 7px; overflow-wrap:anywhere; }
+        .data-table th { background:#eef1f5; }
         tr,.ttd-table,.kop-wrapper { break-inside:avoid; }
         .text-right { text-align:right; }
-        .ttd-table { margin-top:32px; text-align:center; font-size:10pt; }
-        .ttd-table td { width:50%; vertical-align:top; }
+        .ringkasan { display:grid; grid-template-columns:1fr 1fr; gap:18px 60px; margin:26px 24px; break-inside:avoid; }
+        .ringkasan div { color:var(--warna); font-size:11pt; }
+        .ringkasan strong { display:block; margin-top:5px; padding:7px 14px; border-left:4px solid var(--warna); font-size:14pt; font-weight:normal; }
+        h3 { font-size:13pt; margin:0 0 10px; }
+        .mengetahui { margin:34px 0 14px; text-align:center; font-weight:bold; }
+        .tanda-tangan { break-inside:avoid; }
+        .garis { width:150px; margin:64px auto 6px; border-top:1px solid #59636f; }
+        .ttd-table { text-align:center; font-size:10pt; }
+        .ttd-table td { width:33.33%; vertical-align:top; }
         tfoot { display:table-row-group; }
         @media print {
             .no-print { display:none; }
             body { background:white; }
-            .paper { margin:0; padding:0; min-width:0; max-width:none; }
+            .paper { margin:0; padding:0; width:auto; }
         }
     </style>
 </head>
@@ -46,81 +53,79 @@
     <div class="kop-wrapper">
         <img src="{{ route('app.logo') }}" alt="Logo Gereja St. Martinus" class="kop-logo">
         <div class="kop-text">
-            <h2>Gereja Katolik St. Martinus Selorejo</h2>
-            <div class="sub"><em>Beriman &bull; Berbagi &bull; Mengasihi</em></div>
-            <div class="sub">Sistem Informasi Keuangan</div>
+            <h1>Laporan Keuangan Gereja<br>Gereja Santo Martinus Selorejo</h1>
+            <p>Gereja Stasi Selorejo - Paroki Hati Kudus Yang Mahakudus Metro</p>
+            <p>Dusun Sukomakmur, Kel. Selorejo,</p>
+            <p>Kecamatan Batanghari, Kabupaten Lampung Timur</p>
         </div>
     </div>
 
     <div class="judul-laporan">
-        <h3>Laporan Rekapitulasi Kas Gereja</h3>
-        <p>{{ \Carbon\Carbon::parse($startDate)->translatedFormat('d F Y') }} sampai {{ \Carbon\Carbon::parse($endDate)->translatedFormat('d F Y') }}</p>
-        @if(in_array(request('type'), ['pemasukan','pengeluaran']))
+        <h2>Laporan Arus Kas</h2>
+        <p>Periode: {{ \Carbon\Carbon::parse($startDate)->translatedFormat('j F Y') }} - {{ \Carbon\Carbon::parse($endDate)->translatedFormat('j F Y') }}</p>
+        @if($filtered)
             <p>Hanya {{ request('type') }}</p>
         @endif
     </div>
 
+    <div class="ringkasan">
+        @unless($filtered)
+        <div style="--warna:#1f6fb8">Saldo Awal<strong>Rp {{ number_format($saldoAwal, 0, ',', '.') }}</strong></div>
+        @endunless
+        <div style="--warna:#23803f">Total Pemasukan<strong>Rp {{ number_format($totalPemasukan, 0, ',', '.') }}</strong></div>
+        <div style="--warna:#c0303f">Total Pengeluaran<strong>Rp {{ number_format($totalPengeluaran, 0, ',', '.') }}</strong></div>
+        @unless($filtered)
+        <div style="--warna:#212126">Saldo Akhir<strong>Rp {{ number_format($saldo, 0, ',', '.') }}</strong></div>
+        @endunless
+    </div>
+
+    <h3>Rincian Transaksi</h3>
     <table class="data-table">
         <thead>
             <tr>
-                <th style="width: 5%;">No</th>
-                <th style="width: 12%;">Tanggal</th>
-                <th style="width: 20%;">Kategori</th>
-                <th>Keterangan / Uraian</th>
+                <th style="width: 11%;">Tanggal</th>
+                <th>Keterangan</th>
+                <th style="width: 13%;">Bidang</th>
+                <th style="width: 19%;">Kategori</th>
                 <th style="width: 15%;">Pemasukan</th>
                 <th style="width: 15%;">Pengeluaran</th>
-                <th style="width: 15%;">Saldo</th>
             </tr>
         </thead>
         <tbody>
-            @php $running = $saldoAwal; @endphp
-            @unless($filtered)
+            @forelse($transactions as $item)
             <tr>
-                <td colspan="6" class="text-right"><strong>Saldo awal (sisa periode sebelumnya)</strong></td>
-                <td class="text-right"><strong>Rp {{ number_format($saldoAwal, 0, ',', '.') }}</strong></td>
-            </tr>
-            @endunless
-            @forelse($transactions as $i => $item)
-            @php
-                $running += ($item->type === 'pemasukan' ? $item->amount : -$item->amount);
-            @endphp
-            <tr>
-                <td class="text-center">{{ $i + 1 }}</td>
                 <td class="text-center">{{ \Carbon\Carbon::parse($item->transaction_date)->format('d/m/Y') }}</td>
+                <td>{{ $item->keterangan_tanpa_bidang }}</td>
+                <td>{{ $item->bidang ?: '-' }}</td>
                 <td>{{ $item->category->name ?? '-' }}</td>
-                <td>{{ $item->description }}</td>
                 <td class="text-right">{{ $item->type === 'pemasukan' ? 'Rp ' . number_format($item->amount, 0, ',', '.') : '-' }}</td>
                 <td class="text-right">{{ $item->type === 'pengeluaran' ? 'Rp ' . number_format($item->amount, 0, ',', '.') : '-' }}</td>
-                <td class="text-right">Rp {{ number_format($running, 0, ',', '.') }}</td>
             </tr>
             @empty
             <tr>
-                <td colspan="7" class="text-center">Tidak ada transaksi pada periode ini.</td>
+                <td colspan="6" class="text-center">Tidak ada transaksi pada periode ini.</td>
             </tr>
             @endforelse
         </tbody>
         <tfoot>
             <tr>
-                <th colspan="4" class="text-right">{{ $filtered ? 'Total periode' : 'Total periode dan saldo akhir' }}</th>
+                <th colspan="4">Total Periode ini</th>
                 <th class="text-right">Rp {{ number_format($totalPemasukan, 0, ',', '.') }}</th>
                 <th class="text-right">Rp {{ number_format($totalPengeluaran, 0, ',', '.') }}</th>
-                <th class="text-right">Rp {{ number_format($saldo, 0, ',', '.') }}</th>
             </tr>
         </tfoot>
     </table>
 
-    <table class="ttd-table">
-        <tr>
-            <td>
-                Mengetahui,<br><strong>Ketua Dewan Stasi St. Martinus</strong><br><br><br><br><br>
-                <strong><u>( {{ $ketuaUser->name ?? 'Ketua Dewan Stasi Selorejo' }} )</u></strong>
-            </td>
-            <td>
-                Selorejo, {{ now()->translatedFormat('d F Y') }}<br><strong>Bendahara Stasi</strong><br><br><br><br><br>
-                <strong><u>( {{ $bendaharaUser->name ?? auth()->user()->name }} )</u></strong>
-            </td>
-        </tr>
-    </table>
+    <div class="tanda-tangan">
+        <p class="mengetahui">Mengetahui,</p>
+        <table class="ttd-table">
+            <tr>
+                @foreach(['Bendahara I' => $bendahara[0] ?? '', 'Bendahara II' => $bendahara[1] ?? '', 'Ketua Stasi' => $ketuaUser->name ?? ''] as $jabatan => $nama)
+                <td>{{ $jabatan }}<div class="garis"></div>({!! $nama === '' ? str_repeat('&nbsp;', 36) : e($nama) !!})</td>
+                @endforeach
+            </tr>
+        </table>
+    </div>
     </main>
 </body>
 </html>

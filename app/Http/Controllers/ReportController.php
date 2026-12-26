@@ -86,8 +86,8 @@ class ReportController extends Controller
         $saldoAwal = $filtered ? 0.0 : Transaction::saldoSebelum($startDate);
         $saldo = $saldoAwal + $totalPemasukan - $totalPengeluaran;
 
-        $ketuaUser = User::where('role', 'ketua_stasi')->first();
-        $bendaharaUser = User::where('role', 'bendahara')->first();
+        $ketuaUser = User::where('role', 'ketua_stasi')->orderBy('id')->first();
+        $bendahara = User::where('role', 'bendahara')->orderBy('id')->take(2)->pluck('name');
 
         return view('reports.print', compact(
             'transactions',
@@ -99,7 +99,7 @@ class ReportController extends Controller
             'startDate',
             'endDate',
             'ketuaUser',
-            'bendaharaUser'
+            'bendahara'
         ));
     }
 
