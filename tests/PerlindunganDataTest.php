@@ -65,6 +65,12 @@ class PerlindunganDataTest extends TestCase
         ])->assertOk();
     }
 
+    public function test_tamu_dibawa_ke_halaman_login(): void
+    {
+        $this->get('/dashboard')->assertRedirect('/login');
+        $this->post('/transaksi/pemasukan')->assertRedirect('/login');
+    }
+
     public function test_login_dikunci_setelah_lima_kali_gagal(): void
     {
         $masuk = fn ($sandi, $ip = '1.1.1.1') => $this->withHeader('x-vercel-forwarded-for', $ip)
