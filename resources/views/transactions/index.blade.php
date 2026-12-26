@@ -48,10 +48,10 @@
                         <td class="wide-only" data-label="Diinput oleh">{{ $t->user->name ?? 'Tidak tersedia' }}</td>
                         <td class="manage" colspan="2">
                             @include('partials.controls', [
-                                'text' => true, 'modal' => 'transaction-edit', 'label' => $t->description,
-                                'fields' => $t->only(['transaction_date', 'category_id', 'amount', 'description']),
+                                'text' => true, 'modal' => 'transaction-edit', 'label' => $t->judul,
+                                'fields' => $t->only(['transaction_date', 'category_id', 'amount', 'bidang', 'bukti']) + ['description' => $t->judul],
                                 'update' => route('transactions.update', $t->id), 'destroy' => route('transactions.destroy', $t->id),
-                                'warning' => 'Hapus transaksi “'.$t->description.'”? Jumlah ini akan dihapus dari buku kas.',
+                                'warning' => 'Hapus transaksi “'.$t->judul.'”? Jumlah ini akan dihapus dari buku kas.',
                             ])
                         </td>
                     </tr>

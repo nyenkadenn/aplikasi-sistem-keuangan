@@ -373,7 +373,10 @@ class FinancialUploadController extends Controller
         // Keterangan mungkin sudah dikoreksi di aplikasi; nomor buktinya tetap sama.
         $sameProof = fn ($text) => preg_match('/\(Bukti #([^()•]+?)(?: • [^()]*)?\)$/u', $text, $m) ? $m[1] : null;
 
-        foreach ([$sameText, $sameProof] as $label) {
+        // Tanpa nomor bukti: bidangnya mungkin baru diisi di aplikasi.
+        $sameTitle = fn ($text) => $sameProof($text) === null ? Transaction::pisahKeterangan($text)[0] : null;
+
+        foreach ([$sameText, $sameProof, $sameTitle] as $label) {
             $available = [];
             foreach ($recorded as $i => $t) {
                 if (($text = $label($t->description)) !== null) {
@@ -697,16 +700,7 @@ class FinancialUploadController extends Controller
             $categoryName = $this->inferCategory($posRaw, $descRaw, $bidangRaw, $type);
 
             $description = $descRaw !== '' ? $descRaw : ('Transaksi ' . $categoryName);
-            $metaParts = [];
-            if ($buktiRaw !== '') {
-                $metaParts[] = 'Bukti #' . $buktiRaw;
-            }
-            if ($bidangRaw !== '') {
-                $metaParts[] = 'Bidang: ' . $bidangRaw;
-            }
-            if (!empty($metaParts)) {
-                $description .= ' (' . implode(' • ', $metaParts) . ')';
-            }
+            $description = Transaction::gabungKeterangan($description, $buktiRaw, $bidangRaw);
 
             if ($opening != 0) {
                 // Dicatat pada hari terakhir sebelum bulan transaksi pertama.

@@ -5,7 +5,7 @@
 @endphp
 <dialog id="{{ $formKey }}" aria-labelledby="{{ $formKey }}-heading">
     <div class="dialog-head">
-        <h2 id="{{ $formKey }}-heading">{{ $quick ? 'Catat transaksi' : (($editing ? 'Ubah ' : 'Tambah ').$kind) }}</h2>
+        <h2 id="{{ $formKey }}-heading">{{ $quick ? 'Catat transaksi' : (($editing ? 'Edit ' : 'Tambah ').$kind) }}</h2>
         @include('partials.close')
     </div>
     <form class="dialog-body form-stack" method="post" action="{{ route('transactions.store', $kind) }}" enctype="multipart/form-data">
@@ -33,6 +33,13 @@
         </label>
         <label class="field">Nominal (Rp)<input name="amount" type="number" min="100" step="0.01" placeholder="Contoh 250000" required></label>
         <label class="field">Keterangan<textarea name="description" rows="2" required maxlength="255" placeholder="Tuliskan keperluan transaksi"></textarea></label>
+        <div class="field-pair">
+            <div><label class="field">Bidang (opsional)<input name="bidang" maxlength="50" list="{{ $formKey }}-bidang" placeholder="Contoh Liturgi" autocomplete="off"></label></div>
+            <div><label class="field">Nomor bukti (opsional)<input name="bukti" maxlength="50" placeholder="Contoh 075" autocomplete="off"></label></div>
+        </div>
+        <datalist id="{{ $formKey }}-bidang">
+            @foreach(['Bendahara', 'Liturgi', 'Sarpras', 'OMK'] as $bidang)<option value="{{ $bidang }}">@endforeach
+        </datalist>
         <label class="field">Bukti transaksi (opsional)
             <input name="proof_file" type="file" accept=".jpg,.jpeg,.png,.pdf">
             <small>JPG, PNG, atau PDF hingga 2 MB.{{ $editing ? ' Kosongkan bila tidak ingin mengganti bukti.' : '' }}</small>

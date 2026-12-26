@@ -37,6 +37,8 @@ return [
     'attributes' => [
         'allocated_amount' => 'nilai anggaran',
         'amount' => 'nominal',
+        'bidang' => 'bidang',
+        'bukti' => 'nomor bukti',
         'category_id' => 'kategori',
         'current_password' => 'kata sandi saat ini',
         'description' => 'keterangan',

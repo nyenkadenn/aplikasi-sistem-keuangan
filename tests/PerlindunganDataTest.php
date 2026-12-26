@@ -232,6 +232,34 @@ class PerlindunganDataTest extends TestCase
         $this->get('/transaksi/pemasukan')->assertOk()->assertViewHas('pilihan', fn ($pilihan) => $pilihan['tahun'] === null);
     }
 
+    public function test_formulir_menyimpan_bidang_dan_nomor_bukti(): void
+    {
+        $this->sebagai('bendahara');
+        $transaksi = $this->catat(['description' => 'Parkir', 'bidang' => 'Sarpras', 'bukti' => '067']);
+        $this->assertSame('Parkir (Bukti #067 • Bidang: Sarpras)', $transaksi->description);
+
+        $isi = $transaksi->only('category_id', 'amount', 'transaction_date');
+        $url = '/transaksi/item/' . $transaksi->id;
+        $this->put($url, $isi + ['description' => 'Parkir motor', 'bukti' => '067', 'bidang' => 'OMK'])->assertSessionHasNoErrors();
+        $transaksi->refresh();
+        $this->assertSame(['Parkir motor', '067', 'OMK'], [$transaksi->judul, $transaksi->bukti, $transaksi->bidang]);
+        $this->put($url, $isi + ['description' => 'Parkir motor', 'bukti' => '', 'bidang' => ''])->assertSessionHasNoErrors();
+        $this->assertSame('Parkir motor', $transaksi->fresh()->description);
+
+        $this->put($url, $isi + ['description' => 'x', 'bidang' => 'a (b)'])->assertSessionHasErrors('bidang');
+        $this->put($url, $isi + ['description' => str_repeat('x', 250), 'bidang' => 'OMK'])->assertSessionHasErrors('description');
+    }
+
+    public function test_bidang_yang_baru_diisi_tidak_membuat_impor_ganda(): void
+    {
+        $this->sebagai('bendahara');
+        $file = [['tanggal' => '2031-08-01', 'keterangan' => 'Parkir', 'masuk' => '70000']];
+        $this->impor($file);
+        Transaction::where('transaction_date', '2031-08-01')->update(['description' => 'Parkir (Bidang: Sarpras)']);
+        $this->impor($file);
+        $this->assertSame(1, Transaction::where('transaction_date', '2031-08-01')->count());
+    }
+
     public function test_admin_terakhir_tidak_dapat_turun_peran(): void
     {
         $admin = $this->sebagai('admin');

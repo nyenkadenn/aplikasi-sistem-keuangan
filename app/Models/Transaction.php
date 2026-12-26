@@ -55,6 +55,14 @@ class Transaction extends Model
         return preg_match('/[(•] ?Bidang: ([^()]*)\)$/u', (string) $this->description, $m) ? $m[1] : '';
     }
 
+    /** Kebalikan pisahKeterangan: nomor bukti dan bidang disimpan di akhir keterangan, sama seperti hasil impor. */
+    public static function gabungKeterangan(string $judul, string $bukti, string $bidang): string
+    {
+        $rincian = array_filter([$bukti !== '' ? 'Bukti #' . $bukti : '', $bidang !== '' ? 'Bidang: ' . $bidang : '']);
+
+        return $judul . ($rincian ? ' (' . implode(' • ', $rincian) . ')' : '');
+    }
+
     public static function pisahKeterangan(string $text): array
     {
         if (!preg_match('/^(.+?)\s*\(((?:Bukti #|Bidang: )[^()]*)\)$/u', $text, $m)) {

@@ -7,6 +7,7 @@ use App\Models\Transaction;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class TransactionController extends Controller
 {
@@ -59,6 +60,23 @@ class TransactionController extends Controller
 
     private const PROOF_RULE = 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048';
 
+    /** Tanda ini memisahkan nomor bukti dan bidang di dalam keterangan. */
+    private const DETAIL_RULE = ['nullable', 'string', 'max:50', 'not_regex:/[()•]/u'];
+    private const MESSAGES = [
+        'category_id.exists' => 'Kategori tidak sesuai dengan jenis transaksi.',
+        'not_regex' => ':Attribute tidak boleh memakai tanda kurung atau •.',
+    ];
+
+    private function fullDescription(Request $request): string
+    {
+        $text = Transaction::gabungKeterangan($request->description, (string) $request->bukti, (string) $request->bidang);
+        if (mb_strlen($text) > 255) {
+            throw ValidationException::withMessages(['description' => 'Keterangan terlalu panjang. Persingkat sedikit.']);
+        }
+
+        return $text;
+    }
+
     /** Disimpan di basis data karena berkas di server Vercel tidak permanen. */
     private function saveProof(Request $request, Transaction $transaction): void
     {
@@ -98,8 +116,11 @@ class TransactionController extends Controller
             'amount' => 'required|numeric|min:100|max:9999999999999',
             'transaction_date' => 'required|date',
             'description' => 'required|string|max:255',
+            'bukti' => self::DETAIL_RULE,
+            'bidang' => self::DETAIL_RULE,
             'proof_file' => self::PROOF_RULE,
-        ], ['category_id.exists' => 'Kategori tidak sesuai dengan jenis transaksi.']);
+        ], self::MESSAGES);
+        $description = $this->fullDescription($request);
 
         $this->siapkanTabel();
         DB::transaction(fn () => $this->saveProof($request, Transaction::create([
@@ -108,7 +129,7 @@ class TransactionController extends Controller
             'type' => $type,
             'amount' => $request->amount,
             'transaction_date' => $request->transaction_date,
-            'description' => $request->description,
+            'description' => $description,
         ])));
 
         return back()->with('success', 'Data ' . ucfirst($type) . ' berhasil dicatat.');
@@ -121,12 +142,15 @@ class TransactionController extends Controller
             'amount' => 'required|numeric|min:100|max:9999999999999',
             'transaction_date' => 'required|date',
             'description' => 'required|string|max:255',
+            'bukti' => self::DETAIL_RULE,
+            'bidang' => self::DETAIL_RULE,
             'proof_file' => self::PROOF_RULE,
-        ], ['category_id.exists' => 'Kategori tidak sesuai dengan jenis transaksi.']);
+        ], self::MESSAGES);
+        $description = $this->fullDescription($request);
 
         $this->siapkanTabel();
-        DB::transaction(function () use ($request, $transaction) {
-            $transaction->update($request->only('category_id', 'amount', 'transaction_date', 'description'));
+        DB::transaction(function () use ($request, $transaction, $description) {
+            $transaction->update($request->only('category_id', 'amount', 'transaction_date') + ['description' => $description]);
             $this->saveProof($request, $transaction);
         });
 
