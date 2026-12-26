@@ -116,8 +116,6 @@ class FinancialUploadController extends Controller
                         $rawRows = $decoded;
                     }
                 }
-            } elseif (is_array($request->input('rows'))) {
-                $rawRows = $request->input('rows');
             }
 
             $skipped = 0;
@@ -202,9 +200,6 @@ class FinancialUploadController extends Controller
 
         $request->validate([
             'financial_file' => 'nullable|file|max:10240',
-            'payload_b64' => 'nullable|string',
-            'parsed_payload' => 'nullable|string',
-            'file_name_client' => 'nullable|string|max:255',
             'import_mode' => 'required|in:preview_only,import_now',
         ]);
 
@@ -212,32 +207,7 @@ class FinancialUploadController extends Controller
         $fileName = 'file-keuangan.xlsx';
         $ext = 'xlsx';
 
-        if ($request->filled('payload_b64')) {
-            $jsonStr = base64_decode($request->payload_b64, true);
-            if ($jsonStr !== false) {
-                $decoded = json_decode($jsonStr, true);
-                if (is_array($decoded)) {
-                    $rows = $this->normalizeRawRows($decoded);
-                    if ($request->filled('file_name_client')) {
-                        $fileName = $request->file_name_client;
-                        $ext = strtolower(pathinfo(preg_replace('/\s*\[.*\]$/', '', $fileName), PATHINFO_EXTENSION) ?: 'xlsx');
-                    }
-                }
-            }
-        }
-
-        if (empty($rows) && $request->filled('parsed_payload')) {
-            $decoded = json_decode($request->parsed_payload, true);
-            if (is_array($decoded)) {
-                $rows = $this->normalizeRawRows($decoded);
-                if ($request->filled('file_name_client')) {
-                    $fileName = $request->file_name_client;
-                    $ext = strtolower(pathinfo(preg_replace('/\s*\[.*\]$/', '', $fileName), PATHINFO_EXTENSION) ?: 'xlsx');
-                }
-            }
-        }
-
-        if (empty($rows) && $request->hasFile('financial_file')) {
+        if ($request->hasFile('financial_file')) {
             $file = $request->file('financial_file');
             $fileName = $file->getClientOriginalName();
             $ext = strtolower($file->getClientOriginalExtension());
@@ -738,16 +708,16 @@ class FinancialUploadController extends Controller
                 $description .= ' (' . implode(' • ', $metaParts) . ')';
             }
 
-            if ($opening > 0) {
+            if ($opening != 0) {
                 // Dicatat pada hari terakhir sebelum bulan transaksi pertama.
                 $openingDate = Carbon::parse($lastValidDate)->startOfMonth()->subDay();
                 $normalized[] = [
                     'sheet' => $sheetTag,
                     'transaction_date' => $openingDate->toDateString(),
-                    'type' => 'pemasukan',
+                    'type' => $opening > 0 ? 'pemasukan' : 'pengeluaran',
                     'category' => self::OPENING_CATEGORY,
                     'description' => 'Sisa kas per ' . $openingDate->translatedFormat('j F Y'),
-                    'amount' => $opening,
+                    'amount' => abs($opening),
                 ];
                 $opening = 0.0;
             }

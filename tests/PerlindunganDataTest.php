@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Perlu PostgreSQL lokal yang sudah diisi SUPABASE_SETUP.sql:
- * DB_HOST=127.0.0.1 vendor/bin/phpunit --bootstrap vendor/autoload.php tests
+ * DB_HOST=127.0.0.1 DB_SSLMODE=disable vendor/bin/phpunit --bootstrap vendor/autoload.php tests
  */
 class PerlindunganDataTest extends TestCase
 {
@@ -152,6 +152,40 @@ class PerlindunganDataTest extends TestCase
         // Baris yang benar-benar baru tetap masuk walau nominal dan nomor buktinya sama.
         $this->impor([...$file, $baris('12', 'Dupa'), $baris('14', 'Hosti')]);
         $this->assertSame(5, $jumlah());
+    }
+
+    public function test_sisa_kas_minus_mengurangi_saldo(): void
+    {
+        $this->sebagai('bendahara');
+        Transaction::query()->delete();
+        $this->impor([
+            ['keterangan' => 'BUKU KAS', 'saldo akhir' => '-500000'],
+            ['tanggal' => '2031-01-05', 'keterangan' => 'Misa', 'masuk' => '100000'],
+        ]);
+        $this->assertSame(-500000.0, Transaction::saldoSebelum('2031-01-01'));
+        $this->assertSame(-400000.0, Transaction::saldoSebelum('2032-01-01'));
+    }
+
+    public function test_filter_yang_salah_tulis_diabaikan(): void
+    {
+        $this->sebagai('admin');
+        foreach (['start_date=abc', 'end_date[]=1', 'category_id=abc', 'category_id=99999999999999999999', 'q[]=x', 'q=%FF'] as $query) {
+            $this->get('/transaksi/pemasukan?' . $query)->assertOk();
+        }
+        foreach (['abc', '99999999999', '-1'] as $year) {
+            $this->get('/anggaran?year=' . $year)->assertOk()->assertViewHas('year', now()->year);
+        }
+        $this->get('/transaksi/pemasukan?q=tidak-ada-yang-cocok')->assertOk()->assertViewHas('totalNominal', fn ($total) => (float) $total === 0.0);
+    }
+
+    public function test_semua_tabel_terkunci_dari_api_publik(): void
+    {
+        DB::statement('ALTER TABLE transactions DISABLE ROW LEVEL SECURITY');
+        $this->post('/login', ['username' => 'admin', 'password' => 'sandi-benar'])->assertRedirect('/dashboard');
+
+        $this->assertSame([], DB::select("SELECT relname FROM pg_class WHERE relkind = 'r' AND NOT relrowsecurity
+            AND relname IN ('users', 'categories', 'budgets', 'transactions', 'financial_uploads', 'transaction_proofs', 'login_attempts')"));
+        $this->get('/transaksi/pemasukan')->assertOk();
     }
 
     public function test_admin_terakhir_tidak_dapat_turun_peran(): void

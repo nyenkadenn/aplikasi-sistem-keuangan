@@ -6,7 +6,7 @@ Dokumentasi asal proyek
 
 # Sistem Informasi Keuangan — Gereja St. Martinus Selorejo
 
-Aplikasi berbasis web (Laravel 10 + PostgreSQL Supabase + Vercel Serverless) untuk pengelolaan kas masuk, kas keluar, Rencana Anggaran Biaya (RAB), pembacaan/impor file keuangan (Excel/CSV/JSON), serta pelaporan kas Gereja Katolik St. Martinus Selorejo.
+Aplikasi berbasis web (Laravel 13 + PostgreSQL Supabase + Vercel Serverless) untuk pengelolaan kas masuk, kas keluar, Rencana Anggaran Biaya (RAB), pembacaan/impor file keuangan (Excel/CSV/JSON), serta pelaporan kas Gereja Katolik St. Martinus Selorejo.
 
 ## Fitur Utama
 - **Multi-Role Login:** `admin`, `bendahara`, dan `ketua_stasi` (Password bawaan: `password123`).

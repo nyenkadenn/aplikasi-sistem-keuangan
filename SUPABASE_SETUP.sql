@@ -85,3 +85,10 @@ CREATE TABLE IF NOT EXISTS financial_uploads (
     created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- 8. Tutup tabel dari API publik Supabase. Aplikasi tetap bisa mengaksesnya sebagai pemilik tabel.
+ALTER TABLE users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE categories ENABLE ROW LEVEL SECURITY;
+ALTER TABLE budgets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE transactions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE financial_uploads ENABLE ROW LEVEL SECURITY;

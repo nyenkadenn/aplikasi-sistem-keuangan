@@ -14,6 +14,17 @@ class TransactionController extends Controller
     {
         abort_unless(in_array($type, ['pemasukan', 'pengeluaran']), 404);
 
+        // Filter yang salah tulis di alamat diabaikan, bukan menjadi halaman galat.
+        $valid = [
+            'start_date' => $this->validDate($request->start_date) !== null,
+            'end_date' => $this->validDate($request->end_date) !== null,
+            'category_id' => filter_var($request->category_id, FILTER_VALIDATE_INT) !== false,
+            'q' => is_string($request->q) && preg_match('/^[^\0]*$/u', $request->q),
+        ];
+        foreach (array_keys($valid, false) as $name) {
+            $request->query->remove($name);
+        }
+
         $query = Transaction::with('category', 'user')->where('type', $type);
 
         if ($request->filled('start_date')) {

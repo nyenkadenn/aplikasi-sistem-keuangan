@@ -27,12 +27,6 @@ class ReportController extends Controller
         return $startDate <= $endDate ? [$startDate, $endDate] : [$endDate, $startDate];
     }
 
-    private function validDate($value): ?string
-    {
-        return is_string($value) && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m)
-            && (int) $m[1] > 0 && checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? $value : null;
-    }
-
     public function index(Request $request)
     {
         [$startDate, $endDate] = $this->resolveDates($request);

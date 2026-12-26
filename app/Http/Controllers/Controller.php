@@ -12,14 +12,28 @@ class Controller extends BaseController
 {
     use AuthorizesRequests, ValidatesRequests;
 
-    /** Basis data yang sudah berjalan tidak pernah menjalankan migrasi, jadi tabel dibuat saat pertama diperlukan. */
+    /** Tanggal YYYY-MM-DD yang benar-benar ada, atau null. */
+    protected function validDate($value): ?string
+    {
+        return is_string($value) && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m)
+            && (int) $m[1] > 0 && checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? $value : null;
+    }
+
+    /** Basis data yang sudah berjalan tidak pernah menjalankan migrasi, jadi disiapkan saat login. */
     protected function siapkanTabel(): void
     {
-        if (Schema::hasTable('transaction_proofs') && Schema::hasTable('login_attempts')) {
+        // Tanpa RLS, tabel bisa dibaca lewat API publik Supabase. Aplikasi ini tidak terpengaruh karena masuk sebagai pemilik tabel.
+        $belumTerkunci = "FROM pg_class WHERE relkind = 'r' AND NOT relrowsecurity
+            AND relnamespace = current_schema()::regnamespace AND relowner = (SELECT oid FROM pg_roles WHERE rolname = current_user)
+            AND relname IN ('users', 'categories', 'budgets', 'transactions', 'financial_uploads', 'cadangan_transaksi',
+                'settings', 'transaction_attachments', 'migrations', 'transaction_proofs', 'login_attempts')";
+
+        if (Schema::hasTable('transaction_proofs') && Schema::hasTable('login_attempts')
+            && DB::select("SELECT 1 {$belumTerkunci} LIMIT 1") === []) {
             return;
         }
 
-        DB::unprepared('
+        DB::unprepared("
             CREATE TABLE IF NOT EXISTS transaction_proofs (
                 transaction_id BIGINT PRIMARY KEY REFERENCES transactions(id) ON DELETE CASCADE,
                 mime VARCHAR(100) NOT NULL,
@@ -30,8 +44,13 @@ class Controller extends BaseController
                 ip VARCHAR(45) NOT NULL,
                 created_at TIMESTAMP NOT NULL
             );
-            ALTER TABLE transaction_proofs ENABLE ROW LEVEL SECURITY;
-            ALTER TABLE login_attempts ENABLE ROW LEVEL SECURITY;
-        ');
+            DO \$\$
+            DECLARE tabel regclass;
+            BEGIN
+                FOR tabel IN SELECT oid {$belumTerkunci} LOOP
+                    EXECUTE format('ALTER TABLE %s ENABLE ROW LEVEL SECURITY', tabel);
+                END LOOP;
+            END \$\$;
+        ");
     }
 }

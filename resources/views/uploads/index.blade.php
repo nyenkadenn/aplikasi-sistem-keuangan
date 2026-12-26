@@ -23,7 +23,6 @@
         <div class="panel-head"><h2>Unggah file keuangan</h2></div>
         <form id="uploadFinancialForm" method="post" action="{{ route('uploads.store') }}" enctype="multipart/form-data" data-chunk="{{ route('uploads.chunk') }}">
             @csrf
-            <input type="hidden" name="payload_b64" id="payloadB64Input">
             <input type="hidden" name="file_name_client" id="fileNameClientInput">
             <label for="financialFileInput" class="drop">
                 <svg class="icon"><use href="#i-CloudUpload"/></svg>

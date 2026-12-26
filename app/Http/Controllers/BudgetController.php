@@ -12,7 +12,7 @@ class BudgetController extends Controller
 {
     public function index(Request $request)
     {
-        $year = (int) $request->input('year', now()->year);
+        $year = filter_var($request->input('year'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1000, 'max_range' => 9999]]) ?: now()->year;
         $budgets = Budget::with('category')->where('year', $year)->latest()->paginate(10);
         $categories = Category::where('type', 'pengeluaran')->orderBy('name')->get();
 
