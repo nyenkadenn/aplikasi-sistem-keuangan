@@ -61,13 +61,18 @@
             node('text',{x:x(i),y:height-5,'text-anchor':'middle'},svg,s);
         });
         const band=node('rect',{y:top,width:dx,height:bottom-top,fill:'#eef2f4',visibility:'hidden'},svg);
-        const bar=Math.min(26,dx*.34);
-        const sets=labels.map((key,i)=>d[key].map((v,j)=>{
-            const px=x(j)+(i?1:-bar-1), py=y(v);
-            if(v>0)node('path',{fill:colors[i],d:'M'+px+','+bottom+' V'+Math.min(py+2,bottom)+' q0,-2 2,-2 h'+(bar-4)+' q2,0 2,2 V'+bottom+' Z'},svg);
-            return [px,py];
-        }));
-        d.labels.forEach((s,i)=>{
+        labels.forEach((key,i)=>{
+            const points=d[key].slice(0,d.sampai).map((v,j)=>[x(j),y(v)]);
+            // Lengkung mendatar di tiap titik, jadi garis tidak pernah melewati nilai aslinya.
+            const path=points.map(([px,py],j)=>{
+                if(!j)return 'M'+px+','+py;
+                const [ax,ay]=points[j-1], mid=(ax+px)/2;
+                return 'C'+mid+','+ay+' '+mid+','+py+' '+px+','+py;
+            }).join(' ');
+            node('path',{d:path,fill:'none',stroke:colors[i],'stroke-width':3,'stroke-linecap':'round'},svg);
+            points.forEach(([cx,cy])=>node('circle',{cx,cy,r:4,fill:colors[i],stroke:'#fff','stroke-width':1.5},svg));
+        });
+        d.labels.slice(0,d.sampai).forEach((s,i)=>{
             const text=masked?s:s+', pemasukan '+rp(d.pemasukan[i])+', pengeluaran '+rp(d.pengeluaran[i]);
             const target=node('rect',{x:x(i)-dx/2,y:0,width:dx,height:bottom+12,fill:'transparent',tabindex:0,role:'img','aria-label':text},svg);
             const show=()=>{
@@ -82,7 +87,7 @@
                 });
                 hint.hidden=false;
                 hint.style.left=Math.min(width-hint.offsetWidth,Math.max(0,x(i)+(x(i)>width/2?-hint.offsetWidth-13:13)))+'px';
-                hint.style.top=Math.max(0,Math.min(bottom-hint.offsetHeight,sets[0][i][1]-35))+'px';
+                hint.style.top=Math.max(0,Math.min(bottom-hint.offsetHeight,y(d.pemasukan[i])-35))+'px';
             };
             const hide=()=>{band.setAttribute('visibility','hidden'); hint.hidden=true;};
             ['pointerenter','pointerdown','focus'].forEach(key=>target.addEventListener(key,show));

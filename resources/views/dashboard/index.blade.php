@@ -1,5 +1,6 @@
 @extends('layouts.app')
-@section('page_title', 'Ringkasan keuangan')
+@section('page_title', 'Dashboard')
+@section('page_subtitle', 'Selamat datang, '.auth()->user()->name)
 
 @section('page_actions')
     @if($canWrite)
@@ -28,11 +29,6 @@
         <article class="panel flow">
             <div class="panel-head">
                 <h2>Arus kas</h2>
-                <div class="switch" aria-label="Periode grafik">
-                    @foreach(['mingguan','bulanan','tahunan'] as $p)
-                    <a data-period="{{ $p }}" @if($p === $period) aria-current="true" @endif href="{{ route('dashboard', ['period' => $p]) }}">{{ ucfirst($p) }}</a>
-                    @endforeach
-                </div>
             </div>
             <div class="graph-info">
                 <span><i class="swatch pemasukan"></i>Pemasukan</span>
@@ -43,6 +39,11 @@
                 <svg id="flow-chart" role="img" aria-label="Grafik pemasukan dan pengeluaran"></svg>
                 <div class="plot-hint" hidden></div>
                 <div class="plot-empty" hidden>Belum ada transaksi pada periode ini.</div>
+            </div>
+            <div class="switch" aria-label="Periode grafik">
+                @foreach(['mingguan','bulanan','tahunan'] as $p)
+                <a data-period="{{ $p }}" @if($p === $period) aria-current="true" @endif href="{{ route('dashboard', ['period' => $p]) }}">{{ ucfirst($p) }}</a>
+                @endforeach
             </div>
         </article>
         <article class="panel breakdown">

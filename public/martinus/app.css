@@ -116,6 +116,8 @@ small{display:block;font-size:var(--t-small);color:var(--muted);font-weight:450}
 .visuals .panel-head{padding:0;min-height:37px}
 .switch{display:inline-flex;gap:1px;background:#e9eef1;border-radius:9px;padding:4px}
 .switch a{font-size:var(--t-small);font-weight:540;padding:6px 12px;border-radius:6px;color:#545d66;line-height:1.3}
+.flow .switch{display:flex;margin-top:16px}
+.flow .switch a{flex:1;text-align:center}
 .switch a:hover{color:var(--wine)}
 .switch a[aria-current]{box-shadow:0 1px 4px #1e171722,0 0 0 1px #2b1a1805;background:#fff;color:var(--wine);font-weight:680}
 .graph-info{font-size:var(--t-text);color:#615e62;gap:19px;margin-top:20px}
@@ -492,6 +494,7 @@ table .avatar{width:34px;height:34px}
 .neraca strong{font-size:clamp(.9rem,10.8cqw,var(--t-sum));line-height:1.25;letter-spacing:-.025em;white-space:nowrap;color:var(--tone,var(--ink));font-variant-numeric:tabular-nums}
 .neraca .sign{position:absolute;left:-13px;top:50%;z-index:1;width:26px;height:26px;margin-top:-13px;border-radius:50%;display:grid;place-items:center;background:white;border:1px solid var(--line);font:600 var(--t-lead)/1 'DM Sans',Arial,sans-serif;color:var(--text)}
 .neraca .term+.term:before{content:'';position:absolute;left:0;top:20px;bottom:20px;border-left:1px solid var(--line)}
+.dashboard .neraca .term.pemasukan,.dashboard .neraca .term.pengeluaran{background:var(--tint)}
 .neraca>.result{background:var(--wine);isolation:isolate}
 .neraca .result :is(span,strong){color:white}
 .neraca .result span{display:flex;align-items:center;gap:4px;min-height:30px}

@@ -51,10 +51,12 @@ class DashboardController extends Controller
                 $labels[] = $start->copy()->addUnit($unit, $i)->translatedFormat($format);
             }
             $charts[$key] = [
-                'labels' => $labels, 'range' => $range,
+                'labels' => $labels, 'range' => $range, 'sampai' => $count,
                 'pemasukan' => array_fill(0, $count, 0), 'pengeluaran' => array_fill(0, $count, 0),
             ];
         }
+        // Garis berhenti di bulan ini, supaya bulan yang belum terjadi tidak tampak nol.
+        $charts['bulanan']['sampai'] = $today->month;
         $series = Transaction::whereBetween('transaction_date', [
             $first->toDateString(), $today->copy()->endOfYear()->toDateString()
         ])->selectRaw('type, transaction_date, SUM(amount) AS nominal')->groupBy('type', 'transaction_date')->get();
@@ -66,6 +68,7 @@ class DashboardController extends Controller
             $charts['tahunan'][$item->type][$d->year - $first->year] += $item->nominal;
             if ($d->year === $today->year) {
                 $charts['bulanan'][$item->type][$d->month - 1] += $item->nominal;
+                $charts['bulanan']['sampai'] = max($charts['bulanan']['sampai'], $d->month);
             }
             if ($d->betweenIncluded($week, $today)) {
                 $charts['mingguan'][$item->type][(int) $week->diffInDays($d)] += $item->nominal;

@@ -260,6 +260,16 @@ class PerlindunganDataTest extends TestCase
         $this->assertSame(1, Transaction::where('transaction_date', '2031-08-01')->count());
     }
 
+    public function test_grafik_dashboard_berhenti_di_bulan_berjalan(): void
+    {
+        $this->travelTo('2031-03-10');
+        $this->sebagai('bendahara');
+        $sampai = fn ($bulan) => fn ($charts) => $charts['bulanan']['sampai'] === $bulan;
+        $this->get('/dashboard')->assertOk()->assertSee('Selamat datang, ')->assertViewHas('charts', $sampai(3));
+        $this->catat(['transaction_date' => '2031-05-01']);
+        $this->get('/dashboard')->assertViewHas('charts', $sampai(5));
+    }
+
     public function test_admin_terakhir_tidak_dapat_turun_peran(): void
     {
         $admin = $this->sebagai('admin');
