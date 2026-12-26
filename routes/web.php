@@ -82,7 +82,7 @@ Route::middleware(['auth'])->group(function () {
 
     Route::middleware(['role:admin'])->group(function () {
         Route::resource('kategori', CategoryController::class)->except(['create', 'show', 'edit']);
-        Route::resource('anggaran', BudgetController::class)->except(['create', 'show', 'edit']);
+        Route::resource('anggaran', BudgetController::class)->only(['index', 'store']);
         Route::resource('pengguna', UserController::class)->except(['create', 'show', 'edit']);
     });
 });

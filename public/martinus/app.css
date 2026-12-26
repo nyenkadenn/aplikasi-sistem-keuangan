@@ -456,6 +456,7 @@ table .avatar{width:34px;height:34px}
   .responsive tr td.manage{position:absolute;right:12px;top:11px}
   .responsive td[data-label]:before{content:attr(data-label);font-weight:450;font-size:var(--t-text);white-space:nowrap;color:var(--muted)}
   .responsive tr td.empty{display:block}
+  .responsive.budget-table input[type=number]{min-width:0}
   .parsed{max-height:670px}
   #searchFileRows{max-width:none}
   .import form{gap:18px}
@@ -520,7 +521,16 @@ table .avatar{width:34px;height:34px}
 .latest small.ref{display:block;margin:1px 0 0}
 .year-form{display:flex;align-items:center;gap:8px}
 .year-form label{display:flex;align-items:center;gap:9px;font-size:var(--t-text);font-weight:550;color:var(--text)}
-.year-form input:not([type=hidden]){width:92px}
+.year-form select{width:104px}
+.tabs{display:flex;gap:26px;border-bottom:2px solid var(--line)}
+.tabs a{padding:4px 2px 11px;margin-bottom:-2px;border-bottom:3px solid transparent;font-weight:560;color:var(--muted)}
+.tabs a:hover{color:var(--wine)}
+.tabs a[aria-current]{color:var(--wine);border-color:var(--wine)}
+.budget-table input{width:100%;min-width:0}
+.budget-table input[type=number]{text-align:right;min-width:150px}
+.budget-table input[aria-invalid]{border-color:#a12626}
+.save-bar{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;padding:16px 24px}
+.save-bar p{color:var(--muted);font-size:var(--t-text)}
 .fold-toggle,.narrow-only{display:none}
 .entries td.nil{color:#66707a}
 td strong.red{color:#ad3131}
@@ -585,8 +595,9 @@ td strong.red{color:#ad3131}
 }
 @media(max-width:530px){
   .year-form{width:100%;order:2}
-  .page-head .actions:has(.year-form),.page-head .actions:has(.year-form)>.btn{width:100%}
-  .year-form label,.year-form input:not([type=hidden]){flex:1}
+  .page-head .actions:has(.year-form){width:100%}
+  .year-form label{flex:1;justify-content:space-between}
+  .save-bar{flex-direction:column;align-items:stretch;padding:14px}
 }
 @media(max-width:385px){
   .neraca .term strong{font-size:var(--t-lead)}

@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use App\Models\Budget;
 use App\Models\Category;
 use App\Models\Transaction;
 use App\Models\User;
@@ -268,6 +269,30 @@ class PerlindunganDataTest extends TestCase
         $this->get('/dashboard')->assertOk()->assertSee('Selamat datang, ')->assertViewHas('charts', $sampai(3));
         $this->catat(['transaction_date' => '2031-05-01']);
         $this->get('/dashboard')->assertViewHas('charts', $sampai(5));
+    }
+
+    public function test_tabel_anggaran_disimpan_sekaligus(): void
+    {
+        $this->sebagai('admin');
+        $masuk = Category::firstWhere('type', 'pemasukan')->id;
+        $keluar = Category::where('type', 'pengeluaran')->limit(2)->pluck('id');
+        $simpan = fn ($type, $nilai, $catatan = []) => $this->post('/anggaran', ['year' => 2031, 'type' => $type, 'nilai' => $nilai, 'catatan' => $catatan]);
+        $isi = fn () => Budget::where('year', 2031)->orderBy('category_id')->get()->mapWithKeys(fn ($b) => [$b->category_id => (float) $b->allocated_amount])->all();
+        $lalu = Budget::ringkasan(2031);
+
+        $simpan('pengeluaran', [$keluar[0] => '700000', $keluar[1] => '0'], [$keluar[0] => 'Rapat'])->assertSessionHasNoErrors();
+        $this->assertEquals([$keluar[0] => 700000.0, $keluar[1] => 0.0], $isi());
+        $this->get('/anggaran?year=2031')->assertOk()->assertSee('value="700000"', false)->assertSee('value="Rapat"', false);
+
+        // Dikosongkan berarti dihapus; satu nilai salah membatalkan semuanya; jenis kategori harus cocok.
+        $simpan('pengeluaran', [$keluar[0] => '800000', $keluar[1] => '-1'])->assertSessionHasErrors('nilai.' . $keluar[1]);
+        $simpan('pengeluaran', [$keluar[1] => '', $masuk => '5'])->assertSessionHasNoErrors();
+        $this->assertEquals([$keluar[0] => 700000.0], $isi());
+
+        // Anggaran pemasukan tidak menambah uang yang boleh dipakai.
+        $simpan('pemasukan', [$masuk => '900000'])->assertSessionHasNoErrors();
+        $this->assertSame($lalu['pagu'] + 700000.0, Budget::ringkasan(2031)['pagu']);
+        $this->get('/anggaran?year=2031&type=pemasukan')->assertOk()->assertSee('value="900000"', false);
     }
 
     public function test_admin_terakhir_tidak_dapat_turun_peran(): void

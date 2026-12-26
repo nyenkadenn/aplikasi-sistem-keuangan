@@ -35,7 +35,6 @@ return [
     ],
 
     'attributes' => [
-        'allocated_amount' => 'nilai anggaran',
         'amount' => 'nominal',
         'bidang' => 'bidang',
         'bukti' => 'nomor bukti',

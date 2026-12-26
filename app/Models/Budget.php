@@ -16,12 +16,14 @@ class Budget extends Model
     /**
      * Sisa anggaran pada suatu tahun, termasuk sisa yang dibawa dari tahun-tahun sebelumnya.
      *
+     * Hanya anggaran pengeluaran; anggaran pemasukan adalah target, bukan uang yang boleh dipakai.
      * Realisasi hanya dihitung untuk kategori yang memang dianggarkan pada tahun yang sama.
      * Kelebihan belanja tahun lalu mengurangi sisa yang dibawa.
      */
     public static function ringkasan(int $year): array
     {
         $budgets = static::where('year', '<=', $year)
+            ->whereHas('category', fn ($q) => $q->where('type', 'pengeluaran'))
             ->selectRaw('category_id, year, SUM(allocated_amount) AS nominal')
             ->groupBy('category_id', 'year')->get();
 

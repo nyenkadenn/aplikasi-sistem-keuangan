@@ -6,66 +6,60 @@ use App\Models\Budget;
 use App\Models\Category;
 use App\Models\Transaction;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\DB;
 
 class BudgetController extends Controller
 {
     public function index(Request $request)
     {
         $year = filter_var($request->input('year'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1000, 'max_range' => 9999]]) ?: now()->year;
-        $budgets = Budget::with('category')->where('year', $year)->latest()->paginate(10);
-        $categories = Category::where('type', 'pengeluaran')->orderBy('name')->get();
+        $type = $request->input('type') === 'pemasukan' ? 'pemasukan' : 'pengeluaran';
+        $categories = Category::where('type', $type)->orderBy('name')->get();
+        $budgets = Budget::whereIn('category_id', $categories->modelKeys())->where('year', $year)->get()->groupBy('category_id')
+            // Data lama bisa berisi dua anggaran untuk satu kategori: tampilkan jumlahnya.
+            ->map(fn ($rows) => $rows->first()->forceFill(['allocated_amount' => $rows->sum('allocated_amount')]));
 
-        // Hitung realisasi pengeluaran tahun terpilih per kategori
-        $realisasiByCat = Transaction::where('type', 'pengeluaran')
+        // Realisasi tahun terpilih per kategori
+        $realisasiByCat = Transaction::where('type', $type)
             ->whereYear('transaction_date', $year)
             ->selectRaw('category_id, SUM(amount) as total_used')
             ->groupBy('category_id')
             ->pluck('total_used', 'category_id');
 
         $anggaran = Budget::ringkasan($year);
-        $totalRealisasi = Transaction::where('type', 'pengeluaran')->whereYear('transaction_date', $year)->sum('amount');
+        $years = Budget::distinct()->pluck('year')->merge(range(now()->year - 2, now()->year + 1))
+            ->push($year)->map(fn ($y) => (int) $y)->unique()->sortDesc();
 
-        return view('budgets.index', compact('budgets', 'categories', 'year', 'realisasiByCat', 'anggaran', 'totalRealisasi'));
+        return view('budgets.index', compact('budgets', 'categories', 'year', 'years', 'type', 'realisasiByCat', 'anggaran'));
     }
 
-    private function validateBudget(Request $request, ?Budget $budget = null): void
-    {
-        $request->validate([
-            'category_id' => [
-                'required', 'integer',
-                Rule::exists('categories', 'id')->where('type', 'pengeluaran'),
-                Rule::unique('budgets', 'category_id')
-                    ->where('year', (int) $request->input('year'))->ignore($budget?->id),
-            ],
-            'year' => 'required|digits:4|integer|min:1000',
-            'allocated_amount' => 'required|numeric|min:0|max:9999999999999',
-            'notes' => 'nullable|string'
-        ], [
-            'category_id.exists' => 'Pilih kategori pengeluaran yang tersedia.',
-            'category_id.unique' => 'Kategori ini sudah memiliki anggaran pada tahun tersebut. Ubah anggaran yang ada.',
-        ]);
-    }
-
+    /** Menyimpan seluruh tabel sekaligus. Jumlah yang dikosongkan berarti kategori itu tidak dianggarkan. */
     public function store(Request $request)
     {
-        $this->validateBudget($request);
+        $request->validate([
+            'year' => 'required|digits:4|integer|min:1000',
+            'type' => 'required|in:pemasukan,pengeluaran',
+            'nilai' => 'required|array',
+            'nilai.*' => 'nullable|numeric|min:0|max:9999999999999',
+            'catatan' => 'array',
+            'catatan.*' => 'nullable|string|max:500',
+        ], [], ['nilai.*' => 'jumlah anggaran', 'catatan.*' => 'catatan']);
 
-        Budget::create($request->only('category_id', 'year', 'allocated_amount', 'notes'));
-        return back()->with('success', 'Rencana Anggaran Biaya (RAB) berhasil disimpan.');
-    }
+        $nilai = $request->input('nilai');
+        $ids = Category::where('type', $request->type)->whereKey(array_filter(array_keys($nilai), 'is_int'))->pluck('id');
 
-    public function update(Request $request, Budget $anggaran)
-    {
-        $this->validateBudget($request, $anggaran);
+        DB::transaction(function () use ($request, $nilai, $ids) {
+            foreach ($ids as $id) {
+                $key = ['category_id' => $id, 'year' => (int) $request->year];
+                if ($nilai[$id] === null) {
+                    Budget::where($key)->delete();
+                } else {
+                    $budget = Budget::updateOrCreate($key, ['allocated_amount' => $nilai[$id], 'notes' => $request->input("catatan.$id")]);
+                    Budget::where($key)->whereKeyNot($budget->id)->delete();
+                }
+            }
+        });
 
-        $anggaran->update($request->only('category_id', 'year', 'allocated_amount', 'notes'));
-        return back()->with('success', 'Alokasi RAB berhasil diperbarui.');
-    }
-
-    public function destroy(Budget $anggaran)
-    {
-        $anggaran->delete();
-        return back()->with('success', 'Anggaran berhasil dihapus.');
+        return back()->with('success', 'Perubahan anggaran berhasil disimpan.');
     }
 }

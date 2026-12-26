@@ -169,6 +169,17 @@
         });
     });
 
+    $('[data-submit]')?.addEventListener('change', e => e.target.form.submit());
+
+    // Isian yang belum disimpan tidak hilang diam-diam saat pindah halaman.
+    const guard = $('form[data-guard]');
+    if (guard) {
+        let dirty = false;
+        guard.addEventListener('input', () => { dirty = true; });
+        guard.addEventListener('submit', () => { dirty = false; });
+        window.addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });
+    }
+
     const quick = $('[data-quick]');
     if (quick) {
         quick.addEventListener('change', e => {
