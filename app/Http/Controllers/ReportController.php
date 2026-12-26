@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Transaction;
-use App\Models\User;
 use Illuminate\Http\Request;
 
 class ReportController extends Controller
@@ -83,18 +82,13 @@ class ReportController extends Controller
         $totalPengeluaran = $transactions->where('type', 'pengeluaran')->sum('amount');
         $filtered = in_array($typeFilter, ['pemasukan', 'pengeluaran'], true);
 
-        $ketuaUser = User::where('role', 'ketua_stasi')->orderBy('id')->first();
-        $bendahara = User::where('role', 'bendahara')->orderBy('id')->take(2)->pluck('name');
-
         return view('reports.print', compact(
             'transactions',
             'totalPemasukan',
             'totalPengeluaran',
             'filtered',
             'startDate',
-            'endDate',
-            'ketuaUser',
-            'bendahara'
+            'endDate'
         ));
     }
 

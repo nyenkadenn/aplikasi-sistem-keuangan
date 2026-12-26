@@ -26,10 +26,10 @@
         .data-table th,.data-table td { border:1px solid #c3cbd6; padding:6px 7px; overflow-wrap:anywhere; }
         .data-table th { background:#eef1f5; }
         tr,.ttd-table,.kop-wrapper { break-inside:avoid; }
-        .text-right { text-align:right; }
+        .text-right { text-align:right; white-space:nowrap; }
         .mengetahui { margin:34px 0 14px; text-align:center; font-weight:bold; }
         .tanda-tangan { break-inside:avoid; }
-        .garis { width:150px; margin:64px auto 6px; border-top:1px solid #59636f; }
+        .nama { margin-top:70px; }
         .ttd-table { text-align:center; font-size:10pt; }
         .ttd-table td { width:33.33%; vertical-align:top; }
         tfoot { display:table-row-group; }
@@ -69,17 +69,17 @@
             <tr>
                 <th style="width: 11%;">Tanggal</th>
                 <th>Keterangan</th>
-                <th style="width: 13%;">Bidang</th>
-                <th style="width: 19%;">Kategori</th>
-                <th style="width: 15%;">Pemasukan</th>
-                <th style="width: 15%;">Pengeluaran</th>
+                <th style="width: 11%;">Bidang</th>
+                <th style="width: 27%;">Kategori</th>
+                <th style="width: 13%;">Pemasukan</th>
+                <th style="width: 13%;">Pengeluaran</th>
             </tr>
         </thead>
         <tbody>
             @forelse($transactions as $item)
             <tr>
                 <td class="text-center">{{ \Carbon\Carbon::parse($item->transaction_date)->format('d/m/Y') }}</td>
-                <td>{{ $item->keterangan_tanpa_bidang }}</td>
+                <td>{{ $item->judul }}</td>
                 <td>{{ $item->bidang ?: '-' }}</td>
                 <td>{{ $item->category->name ?? '-' }}</td>
                 <td class="text-right">{{ $item->type === 'pemasukan' ? 'Rp ' . number_format($item->amount, 0, ',', '.') : '-' }}</td>
@@ -104,8 +104,8 @@
         <p class="mengetahui">Mengetahui,</p>
         <table class="ttd-table">
             <tr>
-                @foreach(['Bendahara I' => $bendahara[0] ?? '', 'Bendahara II' => $bendahara[1] ?? '', 'Ketua Stasi' => $ketuaUser->name ?? ''] as $jabatan => $nama)
-                <td>{{ $jabatan }}<div class="garis"></div>({!! $nama === '' ? str_repeat('&nbsp;', 36) : e($nama) !!})</td>
+                @foreach(['Bendahara I', 'Bendahara II', 'Ketua Stasi'] as $jabatan)
+                <td>{{ $jabatan }}<div class="nama">(______________________)</div></td>
                 @endforeach
             </tr>
         </table>

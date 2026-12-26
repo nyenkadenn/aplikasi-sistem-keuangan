@@ -194,16 +194,16 @@ class PerlindunganDataTest extends TestCase
         $this->get('/transaksi/pemasukan')->assertOk();
     }
 
-    public function test_bidang_dipisah_dari_keterangan_di_cetakan(): void
+    public function test_keterangan_cetakan_tanpa_nomor_bukti_dan_bidang(): void
     {
         foreach ([
-            'Parkir (Bukti #067 • Bidang: Bendahara)' => ['Parkir (Bukti #067)', 'Bendahara'],
+            'Parkir (Bukti #067 • Bidang: Bendahara)' => ['Parkir', 'Bendahara'],
             'Sapu (Bidang: Sapras)' => ['Sapu', 'Sapras'],
-            'Lilin (Bukti #12)' => ['Lilin (Bukti #12)', ''],
+            'Lilin (Bukti #12)' => ['Lilin', ''],
             'Beli lampu (2 buah)' => ['Beli lampu (2 buah)', ''],
         ] as $keterangan => $hasil) {
             $transaksi = new Transaction(['description' => $keterangan]);
-            $this->assertSame($hasil, [$transaksi->keterangan_tanpa_bidang, $transaksi->bidang]);
+            $this->assertSame($hasil, [$transaksi->judul, $transaksi->bidang]);
         }
     }
 
