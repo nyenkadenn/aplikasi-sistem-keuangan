@@ -13,7 +13,7 @@ use ZipArchive;
 
 class FinancialUploadController extends Controller
 {
-    private const OPENING_CATEGORY = 'Saldo Awal';
+    public const OPENING_CATEGORY = 'Saldo Awal';
 
     /** Literal '1'/'0' diterima PostgreSQL untuk kolom boolean maupun smallint. */
     private static function flag(bool $value): \Illuminate\Contracts\Database\Query\Expression

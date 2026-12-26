@@ -27,7 +27,7 @@
     <section class="panel records {{ $type }}">
         <div class="panel-head">
             <h2>Daftar {{ $type }} <small class="count">{{ $transactions->total() }} transaksi</small></h2>
-            <div class="filtered-total"><span>Total {{ $type }}</span><strong class="sum">Rp {{ number_format($totalNominal, 0, ',', '.') }}</strong></div>
+            <div class="filtered-total"><span>Total {{ $type }}</span><strong class="sum">Rp {{ number_format($totalNominal, 0, ',', '.') }}</strong>@if($sisaLalu > 0)<small>termasuk sisa kas tahun lalu Rp {{ number_format($sisaLalu, 0, ',', '.') }}</small>@endif</div>
         </div>
         <div class="table-scroll">
             <table class="responsive entries ledger">

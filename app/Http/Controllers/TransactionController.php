@@ -43,12 +43,13 @@ class TransactionController extends Controller
         }
 
         $totalNominal = (clone $query)->sum('amount');
+        $sisaLalu = (clone $query)->whereHas('category', fn ($q) => $q->where('name', FinancialUploadController::OPENING_CATEGORY))->sum('amount');
         $transactions = $query->latest('transaction_date')->latest('id')->paginate(10);
         $categories = Category::where('type', $type)->orderBy('name')->get();
 
         $pilihan = $this->pilihanCepat($request->start_date, $request->end_date);
 
-        return view('transactions.index', compact('transactions', 'categories', 'type', 'totalNominal', 'pilihan'));
+        return view('transactions.index', compact('transactions', 'categories', 'type', 'totalNominal', 'sisaLalu', 'pilihan'));
     }
 
     private function categoryRule(string $type): array

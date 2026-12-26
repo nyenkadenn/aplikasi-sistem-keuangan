@@ -355,6 +355,8 @@ dialog::backdrop{background:#281b2390;backdrop-filter:blur(2px)}
 .filters a.btn{width:43px;padding:0}
 .filtered-total{display:flex;align-items:center;gap:11px;font-size:var(--t-text);color:var(--muted);flex-wrap:wrap}
 .filtered-total strong{font-size:var(--t-head);letter-spacing:-.035em}
+.filtered-total{justify-content:flex-end}
+.filtered-total small{flex-basis:100%;text-align:right;margin-top:-7px}
 .count{color:#615b60;font-size:var(--t-small);font-weight:520;letter-spacing:0;display:inline-block;vertical-align:middle;background:var(--soft);border-radius:6px;padding:4px 9px}
 h2 .count{margin-left:8px}
 .records .panel-head{flex-wrap:wrap}

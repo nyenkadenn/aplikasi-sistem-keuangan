@@ -322,6 +322,16 @@ class PerlindunganDataTest extends TestCase
         }
     }
 
+    public function test_total_pemasukan_menyebut_sisa_kas_tahun_lalu(): void
+    {
+        $this->sebagai('bendahara');
+        $awal = Category::firstOrCreate(['name' => 'Saldo Awal', 'type' => 'pemasukan']);
+        $this->catat(['category_id' => $awal->id, 'transaction_date' => '2030-12-31', 'amount' => 70000]);
+        $this->catat();
+        $this->get('/transaksi/pemasukan?start_date=2030-12-31&end_date=2031-01-31')->assertOk()->assertSee('termasuk sisa kas tahun lalu Rp 70.000');
+        $this->get('/transaksi/pemasukan?start_date=2031-01-01&end_date=2031-01-31')->assertOk()->assertDontSee('termasuk sisa kas');
+    }
+
     public function test_admin_terakhir_tidak_dapat_turun_peran(): void
     {
         $admin = $this->sebagai('admin');
