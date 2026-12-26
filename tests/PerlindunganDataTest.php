@@ -218,8 +218,18 @@ class PerlindunganDataTest extends TestCase
         ] as [$awal, $akhir, $hari, $bulan]) {
             $this->get("/laporan?start_date=$awal&end_date=$akhir")->assertOk()
                 ->assertViewHas('pilihan', fn ($pilihan) => $pilihan['hari'] === $hari && $pilihan['bulan'] === $bulan && $pilihan['tahun'] === 2028)
-                ->assertViewHas('tahun', fn ($tahun) => $tahun->contains(2028));
+                ->assertViewHas('pilihan', fn ($pilihan) => $pilihan['daftar_tahun']->contains(2028));
         }
+    }
+
+    public function test_halaman_transaksi_menampilkan_bidang_dan_filter_cepat(): void
+    {
+        $this->sebagai('bendahara');
+        $this->catat(['description' => 'Parkir (Bukti #067 • Bidang: Sarpras)', 'transaction_date' => '2031-03-05']);
+        $this->get('/transaksi/pemasukan?start_date=2031-03-01&end_date=2031-03-31')->assertOk()
+            ->assertSee('<strong>Parkir</strong>', false)->assertSee("bukti\u{a0}067")->assertSee('Sarpras')
+            ->assertViewHas('pilihan', fn ($pilihan) => $pilihan['bulan'] === 3 && $pilihan['tahun'] === 2031);
+        $this->get('/transaksi/pemasukan')->assertOk()->assertViewHas('pilihan', fn ($pilihan) => $pilihan['tahun'] === null);
     }
 
     public function test_admin_terakhir_tidak_dapat_turun_peran(): void

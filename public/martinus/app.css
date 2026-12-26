@@ -377,6 +377,8 @@ h2 .count{margin-left:8px}
 .records .panel-head>*{overflow-wrap:anywhere}
 .records .panel-head .actions{flex-shrink:0}
 .quick-period{flex:1 0 100%;display:flex;align-items:center;gap:10px}
+.search+.quick-period{flex-basis:60%}
+.filters .search{flex-basis:30%}
 .quick-period span{font-size:var(--t-text);font-weight:550;color:var(--text);margin-right:4px}
 .quick-period select{width:auto}
 .report-head{text-align:center;padding:24px 22px 18px;margin-inline:24px;border-bottom:1px solid var(--line)}
@@ -395,6 +397,11 @@ td.lead{max-width:370px}
 .ledger :is(td,th):first-child{border-left:0}
 .ledger :is(td,th):last-child{border-right:0}
 .ledger th{background:var(--soft);text-align:center;color:var(--text)}
+.text-btn{border:1px solid;border-radius:6px;padding:6px 12px;font-size:var(--t-small);font-weight:570;white-space:nowrap;cursor:pointer}
+.row-actions:has(.text-btn){gap:7px;justify-content:center}
+.text-btn.edit{background:#e9f2e3;color:#2f5a1d}
+.text-btn.delete{background:#fbe7e8;color:#9b2330}
+.text-btn:hover{filter:brightness(.95)}
 .ledger tfoot .num{text-align:right;color:var(--ink)}
 table .avatar{width:34px;height:34px}
 .ledger .num{font-size:var(--t-text)}
@@ -553,6 +560,8 @@ td strong.red{color:#ad3131}
   .responsive.entries tr td.manage{position:static;grid-column:2;grid-row:2/4;align-self:end;justify-self:end;margin:0 -8px -6px 0}
   .responsive.entries tr td.bidang{grid-column:2;grid-row:2;text-align:right}
   .ledger tfoot{display:none}
+  .responsive.entries tr td.manage:has(.text-btn){margin:4px 0 0}
+  .filters .search{flex-basis:100%}
   .quick-period{display:grid;grid-template-columns:4fr 6fr 5fr;gap:8px}
   .quick-period span{grid-column:1/-1;margin:0 0 -2px}
   .quick-period select{width:100%;min-width:0}

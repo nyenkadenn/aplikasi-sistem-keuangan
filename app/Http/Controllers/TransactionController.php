@@ -47,7 +47,9 @@ class TransactionController extends Controller
         $transactions = $query->latest('transaction_date')->latest('id')->paginate(10);
         $categories = Category::where('type', $type)->orderBy('name')->get();
 
-        return view('transactions.index', compact('transactions', 'categories', 'type', 'totalNominal'));
+        $pilihan = $this->pilihanCepat($request->start_date, $request->end_date);
+
+        return view('transactions.index', compact('transactions', 'categories', 'type', 'totalNominal', 'pilihan'));
     }
 
     private function categoryRule(string $type): array
@@ -76,7 +78,7 @@ class TransactionController extends Controller
         $proof = DB::table('transaction_proofs')->where('transaction_id', $transaction->id)->first();
         if (!$proof) {
             return redirect()->route('transactions.index', $transaction->type)
-                ->with('error', 'File bukti ini tidak tersimpan. Lampirkan ulang lewat tombol Ubah pada transaksinya.');
+                ->with('error', 'File bukti ini tidak tersimpan. Lampirkan ulang lewat tombol Edit pada transaksinya.');
         }
 
         return response(base64_decode($proof->data_base64), 200, [

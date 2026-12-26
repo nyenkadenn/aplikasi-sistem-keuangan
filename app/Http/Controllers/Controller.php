@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Transaction;
+use Carbon\Carbon;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Foundation\Validation\ValidatesRequests;
 use Illuminate\Routing\Controller as BaseController;
@@ -17,6 +19,23 @@ class Controller extends BaseController
     {
         return is_string($value) && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m)
             && (int) $m[1] > 0 && checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? $value : null;
+    }
+
+    /** Isi filter cepat (partials.quick-period): hari, bulan, dan tahun yang cocok dengan periode ini. */
+    protected function pilihanCepat(?string $startDate, ?string $endDate): array
+    {
+        $awal = $startDate && $endDate ? Carbon::parse($startDate) : null;
+        $sehari = $awal && $startDate === $endDate;
+        $sebulan = $awal && $awal->day === 1 && $endDate === $awal->copy()->endOfMonth()->toDateString();
+
+        return [
+            'hari' => $sehari ? $awal->day : null,
+            'bulan' => $sehari || $sebulan ? $awal->month : null,
+            'tahun' => $awal?->year,
+            'jumlah_hari' => $awal?->daysInMonth,
+            'daftar_tahun' => Transaction::selectRaw('DISTINCT EXTRACT(YEAR FROM transaction_date) AS tahun')->pluck('tahun')
+                ->push(now()->year, $awal?->year)->filter()->map(fn ($tahun) => (int) $tahun)->unique()->sortDesc(),
+        ];
     }
 
     /** Basis data yang sudah berjalan tidak pernah menjalankan migrasi, jadi disiapkan saat login. */

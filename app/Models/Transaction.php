@@ -45,6 +45,11 @@ class Transaction extends Model
         return self::pisahKeterangan((string) $this->description)[1];
     }
 
+    public function getBuktiAttribute(): string
+    {
+        return preg_match('/\(Bukti #([^()•]+?)(?: • [^()]*)?\)$/u', (string) $this->description, $m) ? $m[1] : '';
+    }
+
     public function getBidangAttribute(): string
     {
         return preg_match('/[(•] ?Bidang: ([^()]*)\)$/u', (string) $this->description, $m) ? $m[1] : '';

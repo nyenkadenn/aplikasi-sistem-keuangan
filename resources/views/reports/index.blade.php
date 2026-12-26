@@ -12,20 +12,7 @@
 <div class="stack">
     <section class="panel report-filter">
         <form method="get" action="{{ route('reports.index') }}" class="filters" data-dates>
-            <div class="quick-period" role="group" aria-labelledby="filter-cepat" data-quick>
-                <span id="filter-cepat">Filter cepat</span>
-                <select aria-label="Hari" data-part="day" @disabled(!$pilihan['bulan'])>
-                    <option value="">Hari</option>
-                    @for($i = 1; $i <= $pilihan['jumlah_hari']; $i++)<option @selected($pilihan['hari'] === $i)>{{ $i }}</option>@endfor
-                </select>
-                <select aria-label="Bulan" data-part="month">
-                    <option value="">Bulan</option>
-                    @for($i = 1; $i <= 12; $i++)<option value="{{ $i }}" @selected($pilihan['bulan'] === $i)>{{ \Carbon\Carbon::create(2000, $i)->translatedFormat('F') }}</option>@endfor
-                </select>
-                <select aria-label="Tahun" data-part="year">
-                    @foreach($tahun as $y)<option @selected($pilihan['tahun'] === $y)>{{ $y }}</option>@endforeach
-                </select>
-            </div>
+            @include('partials.quick-period')
             <label class="field">Tanggal awal<input name="start_date" type="date" value="{{ $startDate }}" required></label>
             <label class="field">Tanggal akhir<input name="end_date" type="date" value="{{ $endDate }}" required></label>
             <label class="field">Jenis transaksi
