@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 
 class UserController extends Controller
 {
@@ -47,6 +48,13 @@ class UserController extends Controller
             'password' => 'nullable|string|min:6',
         ]);
 
+        if ($pengguna->role === 'admin' && $request->role !== 'admin'
+            && User::where('role', 'admin')->whereKeyNot($pengguna->id)->doesntExist()) {
+            throw ValidationException::withMessages([
+                'role' => 'Ini satu-satunya admin. Jadikan pengguna lain admin terlebih dahulu.',
+            ]);
+        }
+
         $data = [
             'name' => $request->name,
             'username' => strtolower(trim($request->username)),
@@ -66,6 +74,10 @@ class UserController extends Controller
     {
         if ($pengguna->id === auth()->id()) {
             return back()->with('error', 'Anda tidak dapat menghapus akun Anda sendiri.');
+        }
+        if ($jumlah = $pengguna->transactions()->count()) {
+            return back()->with('error', 'Akun ' . $pengguna->name . ' tidak dapat dihapus karena mencatat ' . $jumlah
+                . ' transaksi. Bila tidak dipakai lagi, ganti kata sandinya.');
         }
         $pengguna->delete();
         return back()->with('success', 'Pengguna berhasil dihapus.');

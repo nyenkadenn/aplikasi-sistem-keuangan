@@ -1,0 +1,162 @@
+<?php
+
+namespace Tests;
+
+use App\Models\Category;
+use App\Models\Transaction;
+use App\Models\User;
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Foundation\Testing\TestCase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Perlu PostgreSQL lokal yang sudah diisi SUPABASE_SETUP.sql:
+ * DB_HOST=127.0.0.1 vendor/bin/phpunit --bootstrap vendor/autoload.php tests
+ */
+class PerlindunganDataTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    public function createApplication()
+    {
+        $app = require __DIR__ . '/../bootstrap/app.php';
+        $app->make(Kernel::class)->bootstrap();
+        // Jangan pernah berjalan terhadap basis data asli.
+        if ($app['config']['database.connections.pgsql.host'] !== '127.0.0.1') {
+            throw new \RuntimeException('Tes hanya boleh memakai basis data lokal (DB_HOST=127.0.0.1).');
+        }
+
+        return $app;
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutMiddleware(VerifyCsrfToken::class);
+        User::query()->update(['password' => bcrypt('sandi-benar')]);
+    }
+
+    private function sebagai(string $username): User
+    {
+        $user = User::firstWhere('username', $username);
+        $this->actingAs($user);
+
+        return $user;
+    }
+
+    private function catat(array $extra = []): Transaction
+    {
+        $this->post('/transaksi/pemasukan', $extra + [
+            'category_id' => Category::firstWhere('type', 'pemasukan')->id, 'amount' => 5000,
+            'transaction_date' => '2031-01-05', 'description' => 'Uji',
+        ])->assertSessionHasNoErrors();
+
+        return Transaction::latest('id')->first();
+    }
+
+    private function impor(array $rows): void
+    {
+        $this->postJson('/upload-keuangan/chunk', [
+            'file_name' => 'a.xlsx', 'import_mode' => 'import_now', 'is_last' => '1',
+            'chunk_b64' => base64_encode(json_encode($rows)),
+        ])->assertOk();
+    }
+
+    public function test_login_dikunci_setelah_lima_kali_gagal(): void
+    {
+        $masuk = fn ($sandi, $ip = '1.1.1.1') => $this->withHeader('x-vercel-forwarded-for', $ip)
+            ->post('/login', ['username' => 'admin', 'password' => $sandi]);
+
+        for ($i = 0; $i < 4; $i++) {
+            $masuk('salah');
+        }
+        $masuk('sandi-benar')->assertRedirect('/dashboard');
+        $this->post('/logout');
+
+        for ($i = 0; $i < 5; $i++) {
+            $masuk('salah');
+        }
+        $masuk('sandi-benar');
+        $this->assertGuest();
+        $masuk('sandi-benar', '2.2.2.2')->assertRedirect('/dashboard');
+        $this->post('/logout');
+
+        $this->travel(16)->minutes();
+        $masuk('sandi-benar')->assertRedirect('/dashboard');
+    }
+
+    public function test_pengguna_dan_kategori_yang_dipakai_tidak_terhapus(): void
+    {
+        $bendahara = $this->sebagai('bendahara');
+        $transaksi = $this->catat();
+        $this->sebagai('admin');
+
+        $this->delete('/pengguna/' . $bendahara->id)->assertSessionHas('error');
+        $this->delete('/kategori/' . $transaksi->category_id)->assertSessionHas('error');
+        $this->assertModelExists($transaksi);
+
+        $kosong = Category::create(['name' => 'Kosong', 'type' => 'pemasukan']);
+        $this->delete('/kategori/' . $kosong->id)->assertSessionHas('success');
+        $this->assertModelMissing($kosong);
+    }
+
+    public function test_bukti_dapat_dibuka_diganti_dan_ikut_terhapus(): void
+    {
+        $this->sebagai('bendahara');
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+        $transaksi = $this->catat(['proof_file' => UploadedFile::fake()->createWithContent('nota.png', $png)]);
+        $url = '/transaksi/item/' . $transaksi->id . '/bukti';
+
+        $this->get('/transaksi/pemasukan')->assertSee($url);
+        $this->assertSame($png, $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/png')->getContent());
+
+        $isi = $transaksi->only('category_id', 'amount', 'transaction_date', 'description');
+        $this->put('/transaksi/item/' . $transaksi->id, $isi)->assertSessionHasNoErrors();
+        $this->get($url)->assertOk();
+        $pdf = "%PDF-1.4\n%%EOF";
+        $this->put('/transaksi/item/' . $transaksi->id, $isi + ['proof_file' => UploadedFile::fake()->createWithContent('n.pdf', $pdf)])->assertSessionHasNoErrors();
+        $this->assertSame($pdf, $this->get($url)->getContent());
+
+        $this->sebagai('ketua');
+        $this->get($url)->assertForbidden();
+        $this->sebagai('bendahara');
+        $this->delete('/transaksi/' . $transaksi->id);
+        $this->assertSame(0, DB::table('transaction_proofs')->where('transaction_id', $transaksi->id)->count());
+
+        $lama = $this->catat();
+        $lama->update(['proof_file' => 'proofs/hilang.pdf']);
+        $this->get('/transaksi/item/' . $lama->id . '/bukti')->assertRedirect('/transaksi/pemasukan')->assertSessionHas('error');
+    }
+
+    public function test_unggah_ulang_mengenali_nomor_bukti(): void
+    {
+        $this->sebagai('bendahara');
+        $baris = fn ($bukti, $uraian) => ['tanggal' => '2031-08-01', 'no bukti' => $bukti, 'keterangan' => $uraian, 'keluar' => '70000'];
+        $file = [$baris('12', 'Lilin altra'), $baris('12', 'Bunga'), $baris('13', 'Hosti')];
+        $jumlah = fn () => Transaction::where('transaction_date', '2031-08-01')->count();
+
+        $this->impor($file);
+        $this->assertSame(3, $jumlah());
+        Transaction::where('description', 'Lilin altra (Bukti #12)')->update(['description' => 'Lilin altar (Bukti #12)']);
+        $this->impor($file);
+        $this->assertSame(3, $jumlah());
+        // Baris yang benar-benar baru tetap masuk walau nominal dan nomor buktinya sama.
+        $this->impor([...$file, $baris('12', 'Dupa'), $baris('14', 'Hosti')]);
+        $this->assertSame(5, $jumlah());
+    }
+
+    public function test_admin_terakhir_tidak_dapat_turun_peran(): void
+    {
+        $admin = $this->sebagai('admin');
+        $data = ['name' => 'A', 'username' => 'admin', 'email' => 'a@example.org', 'role' => 'ketua_stasi'];
+
+        $this->put('/pengguna/' . $admin->id, $data)->assertSessionHasErrors('role');
+        $this->assertSame('admin', $admin->fresh()->role);
+
+        User::firstWhere('username', 'bendahara')->update(['role' => 'admin']);
+        $this->put('/pengguna/' . $admin->id, $data)->assertSessionHasNoErrors();
+    }
+}

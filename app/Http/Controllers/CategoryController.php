@@ -51,6 +51,9 @@ class CategoryController extends Controller
 
     public function destroy(Category $kategori)
     {
+        if ($kategori->transactions()->exists() || $kategori->budgets()->exists()) {
+            return back()->with('error', 'Kategori “' . $kategori->name . '” tidak dapat dihapus karena masih dipakai transaksi atau anggaran. Pindahkan atau hapus dahulu isinya.');
+        }
         $kategori->delete();
         return back()->with('success', 'Kategori berhasil dihapus.');
     }

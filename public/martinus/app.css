@@ -562,3 +562,4 @@ td strong.red{color:#ad3131}
   .neraca .term:first-child:not(:has(.sign)) span{padding-left:33px}
   .budget-use dd{font-size:var(--t-lead)}
 }
+.lead small a{text-decoration:underline;text-underline-offset:2px}

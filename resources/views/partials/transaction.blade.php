@@ -8,7 +8,7 @@
         <h2 id="{{ $formKey }}-heading">{{ $quick ? 'Catat transaksi' : (($editing ? 'Ubah ' : 'Tambah ').$kind) }}</h2>
         @include('partials.close')
     </div>
-    <form class="dialog-body form-stack" method="post" action="{{ route('transactions.store', $kind) }}" @unless($editing) enctype="multipart/form-data" @endunless>
+    <form class="dialog-body form-stack" method="post" action="{{ route('transactions.store', $kind) }}" enctype="multipart/form-data">
         @csrf
         @if($editing)
             @method('PUT')
@@ -33,12 +33,10 @@
         </label>
         <label class="field">Nominal (Rp)<input name="amount" type="number" min="100" step="0.01" placeholder="Contoh 250000" required></label>
         <label class="field">Keterangan<textarea name="description" rows="2" required maxlength="255" placeholder="Tuliskan keperluan transaksi"></textarea></label>
-        @unless($editing)
         <label class="field">Bukti transaksi (opsional)
             <input name="proof_file" type="file" accept=".jpg,.jpeg,.png,.pdf">
-            <small>JPG, PNG, atau PDF hingga 2 MB.</small>
+            <small>JPG, PNG, atau PDF hingga 2 MB.{{ $editing ? ' Kosongkan bila tidak ingin mengganti bukti.' : '' }}</small>
         </label>
-        @endunless
         @include('partials.submit', ['submit' => $editing ? 'Simpan perubahan' : 'Simpan transaksi'])
     </form>
 </dialog>

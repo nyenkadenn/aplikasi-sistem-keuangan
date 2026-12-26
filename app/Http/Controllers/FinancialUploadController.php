@@ -331,8 +331,8 @@ class FinancialUploadController extends Controller
     }
 
     /**
-     * Masukkan baris file ke buku kas. Baris yang sudah tercatat (tanggal, jenis, nominal, dan
-     * keterangan sama) dilewati agar file yang sama aman diunggah ulang.
+     * Masukkan baris file ke buku kas. Baris yang sudah tercatat (tanggal, jenis, nominal, serta
+     * keterangan atau nomor bukti sama) dilewati agar file yang sama aman diunggah ulang.
      *
      * @return int jumlah baris yang dilewati
      */
@@ -389,30 +389,36 @@ class FinancialUploadController extends Controller
         if ($rows === []) {
             return [];
         }
-        $key = fn ($date, $type, $amount, $description) =>
-            implode('|', [substr((string) $date, 0, 10), $type, number_format((float) $amount, 2, '.', ''), $description]);
-
         $dates = array_column($rows, 'transaction_date');
         $recorded = Transaction::whereBetween('transaction_date', [min($dates), max($dates)])
-            ->get(['transaction_date', 'type', 'amount', 'description'])
-            ->countBy(fn ($t) => $key($t->transaction_date, $t->type, $t->amount, $t->description))->all();
+            ->get(['transaction_date', 'type', 'amount', 'description'])->all();
 
-        $new = [];
-        foreach ($rows as $row) {
-            // Saldo awal tidak diperlukan bila buku kas sudah punya catatan sebelum periode file.
-            if ($row['category'] === self::OPENING_CATEGORY
-                && Transaction::where('transaction_date', '<=', $row['transaction_date'])->exists()) {
-                continue;
+        // Saldo awal tidak diperlukan bila buku kas sudah punya catatan sebelum periode file.
+        $rows = array_filter($rows, fn ($row) => $row['category'] !== self::OPENING_CATEGORY
+            || Transaction::where('transaction_date', '<=', $row['transaction_date'])->doesntExist());
+
+        $key = fn ($row, $label) =>
+            implode('|', [substr((string) $row['transaction_date'], 0, 10), $row['type'], number_format((float) $row['amount'], 2, '.', ''), $label]);
+        $sameText = fn ($text) => $text;
+        // Keterangan mungkin sudah dikoreksi di aplikasi; nomor buktinya tetap sama.
+        $sameProof = fn ($text) => preg_match('/\(Bukti #([^()•]+?)(?: • [^()]*)?\)$/u', $text, $m) ? $m[1] : null;
+
+        foreach ([$sameText, $sameProof] as $label) {
+            $available = [];
+            foreach ($recorded as $i => $t) {
+                if (($text = $label($t->description)) !== null) {
+                    $available[$key($t, $text)][] = $i;
+                }
             }
-            $k = $key($row['transaction_date'], $row['type'], $row['amount'], $row['description']);
-            if (($recorded[$k] ?? 0) > 0) {
-                $recorded[$k]--;
-                continue;
+            foreach ($rows as $n => $row) {
+                $text = $label($row['description']);
+                if ($text !== null && !empty($available[$k = $key($row, $text)])) {
+                    unset($recorded[array_pop($available[$k])], $rows[$n]);
+                }
             }
-            $new[] = $row;
         }
 
-        return $new;
+        return array_values($rows);
     }
 
     /** Transaksi yang lebih lama dari saldo awal tercatat akan terhitung dua kali. */

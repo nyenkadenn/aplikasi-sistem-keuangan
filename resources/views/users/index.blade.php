@@ -23,7 +23,7 @@
                         @include('partials.controls', [
                             'label' => $u->name, 'modal' => 'user-edit', 'fields' => $u->only(['name','username','role','email']),
                             'update' => route('pengguna.update', $u->id), 'destroy' => $u->id === auth()->id() ? null : route('pengguna.destroy', $u->id),
-                            'warning' => 'Hapus akun '.$u->name.'? Transaksi dan riwayat unggahan yang terkait dengan akun ini juga akan terhapus.',
+                            'warning' => 'Hapus akun '.$u->name.'? Riwayat unggahan akun ini juga akan terhapus.',
                         ])
                     </td>
                 </tr>

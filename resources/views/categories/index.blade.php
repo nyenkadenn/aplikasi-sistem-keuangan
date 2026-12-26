@@ -28,7 +28,7 @@
                         @include('partials.controls', [
                             'label' => $cat->name, 'modal' => 'category-edit', 'fields' => $cat->only(['name', 'type', 'description']),
                             'update' => route('kategori.update', $cat->id), 'destroy' => route('kategori.destroy', $cat->id),
-                            'warning' => 'Hapus kategori “'.$cat->name.'”? Sebanyak '.$cat->transactions_count.' transaksi dan seluruh anggaran yang terkait akan ikut terhapus.',
+                            'warning' => 'Hapus kategori “'.$cat->name.'”?',
                         ])
                     </td>
                 </tr>

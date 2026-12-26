@@ -68,6 +68,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/transaksi/{type}', [TransactionController::class, 'index'])->name('transactions.index');
         Route::post('/transaksi/{type}', [TransactionController::class, 'store'])->name('transactions.store');
         Route::put('/transaksi/item/{transaction}', [TransactionController::class, 'update'])->name('transactions.update');
+        Route::get('/transaksi/item/{transaction}/bukti', [TransactionController::class, 'proof'])->name('transactions.proof');
         Route::delete('/transaksi/{transaction}', [TransactionController::class, 'destroy'])->name('transactions.destroy');
 
         // Fitur Upload & Baca File Keuangan di Navbar

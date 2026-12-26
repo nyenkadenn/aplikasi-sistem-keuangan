@@ -5,10 +5,13 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
 {
+    private const MAKS_GAGAL = 5;
+    private const MENIT_KUNCI = 15;
     private const PLACEHOLDER_HASH = '$2y$12$K.9X0H2iG/9O6k6O0qZ/6.u6uJ5Q6U6uJ5Q6U6uJ5Q6U6uJ5Q6U6u';
 
     public function showLoginForm()
@@ -22,13 +25,24 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         $request->validate([
-            'username' => 'required|string',
+            'username' => 'required|string|max:255',
             'password' => 'required|string',
         ]);
 
         // Paksa username ke huruf kecil dan hapus spasi berlebih (mengatasi auto-capital keyboard HP)
         $username = strtolower(trim($request->username));
         $password = $request->password;
+
+        // Dihitung di basis data karena cache dan sesi di Vercel tidak dipakai bersama antarpermintaan.
+        // shortcut: dihitung per alamat internet, tambahkan batas per akun bila ada tebakan dari banyak alamat.
+        $this->siapkanTabel();
+        DB::table('login_attempts')->where('created_at', '<', now()->subMinutes(self::MENIT_KUNCI))->delete();
+        $asal = ['username' => $username, 'ip' => substr((string) $request->header('x-vercel-forwarded-for', $request->ip()), 0, 45)];
+        if (DB::table('login_attempts')->where($asal)->count() >= self::MAKS_GAGAL) {
+            return back()->withErrors([
+                'username' => 'Terlalu banyak percobaan masuk yang gagal. Coba lagi ' . self::MENIT_KUNCI . ' menit lagi.',
+            ])->onlyInput('username');
+        }
 
         // Penyiapan awal saja: akun bawaan dibuat bila belum ada pengguna sama sekali, atau
         // diperbaiki bila masih memakai hash contoh dari SUPABASE_SETUP.sql versi lama.
@@ -57,9 +71,12 @@ class AuthController extends Controller
 
         // Login normal untuk akun tambahan yang dibuat oleh Admin
         if (Auth::attempt(['username' => $username, 'password' => $password], $request->filled('remember'))) {
+            DB::table('login_attempts')->where($asal)->delete();
             $request->session()->regenerate();
             return redirect()->intended(route('dashboard'));
         }
+
+        DB::table('login_attempts')->insert($asal + ['created_at' => now()]);
 
         return back()->withErrors([
             'username' => 'Nama pengguna atau kata sandi salah.',

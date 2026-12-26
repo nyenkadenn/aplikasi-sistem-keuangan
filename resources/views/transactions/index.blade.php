@@ -40,7 +40,7 @@
                             <strong>{{ $t->judul }}</strong>
                             @if($t->rincian)<small>{{ $t->rincian }}</small>@endif
                             @if($t->proof_file)
-                            <small><svg class="icon"><use href="#i-Paperclip"/></svg>Bukti terlampir</small>
+                            <small><a href="{{ route('transactions.proof', $t->id) }}" target="_blank" rel="noopener"><svg class="icon"><use href="#i-Paperclip"/></svg>Lihat bukti</a></small>
                             @endif
                         </td>
                         <td class="cat" data-label="Kategori">{{ $t->category->name ?? 'Tanpa kategori' }}</td>

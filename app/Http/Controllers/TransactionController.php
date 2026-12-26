@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Models\Transaction;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class TransactionController extends Controller
@@ -44,6 +44,38 @@ class TransactionController extends Controller
         return ['required', 'integer', Rule::exists('categories', 'id')->where('type', $type)];
     }
 
+    private const PROOF_RULE = 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048';
+
+    /** Disimpan di basis data karena berkas di server Vercel tidak permanen. */
+    private function saveProof(Request $request, Transaction $transaction): void
+    {
+        if (!$file = $request->file('proof_file')) {
+            return;
+        }
+        DB::table('transaction_proofs')->updateOrInsert(['transaction_id' => $transaction->id], [
+            'mime' => $file->getMimeType(),
+            'data_base64' => base64_encode($file->get()),
+        ]);
+        $transaction->update(['proof_file' => mb_substr($file->getClientOriginalName(), 0, 255)]);
+    }
+
+    public function proof(Transaction $transaction)
+    {
+        $this->siapkanTabel();
+        $proof = DB::table('transaction_proofs')->where('transaction_id', $transaction->id)->first();
+        if (!$proof) {
+            return redirect()->route('transactions.index', $transaction->type)
+                ->with('error', 'File bukti ini tidak tersimpan. Lampirkan ulang lewat tombol Ubah pada transaksinya.');
+        }
+
+        return response(base64_decode($proof->data_base64), 200, [
+            'Content-Type' => $proof->mime,
+            'Content-Disposition' => 'inline; filename="bukti-' . $transaction->id . '.' . basename($proof->mime) . '"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
     public function store(Request $request, $type)
     {
         abort_unless(in_array($type, ['pemasukan', 'pengeluaran']), 404);
@@ -53,27 +85,18 @@ class TransactionController extends Controller
             'amount' => 'required|numeric|min:100|max:9999999999999',
             'transaction_date' => 'required|date',
             'description' => 'required|string|max:255',
-            'proof_file' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048'
+            'proof_file' => self::PROOF_RULE,
         ], ['category_id.exists' => 'Kategori tidak sesuai dengan jenis transaksi.']);
 
-        $filePath = null;
-        if ($request->hasFile('proof_file')) {
-            try {
-                $filePath = $request->file('proof_file')->store('proofs', 'public');
-            } catch (\Throwable $e) {
-                $filePath = $request->file('proof_file')->getClientOriginalName();
-            }
-        }
-
-        Transaction::create([
+        $this->siapkanTabel();
+        DB::transaction(fn () => $this->saveProof($request, Transaction::create([
             'user_id' => auth()->id(),
             'category_id' => $request->category_id,
             'type' => $type,
             'amount' => $request->amount,
             'transaction_date' => $request->transaction_date,
             'description' => $request->description,
-            'proof_file' => $filePath
-        ]);
+        ])));
 
         return back()->with('success', 'Data ' . ucfirst($type) . ' berhasil dicatat.');
     }
@@ -85,27 +108,20 @@ class TransactionController extends Controller
             'amount' => 'required|numeric|min:100|max:9999999999999',
             'transaction_date' => 'required|date',
             'description' => 'required|string|max:255',
+            'proof_file' => self::PROOF_RULE,
         ], ['category_id.exists' => 'Kategori tidak sesuai dengan jenis transaksi.']);
 
-        $transaction->update([
-            'category_id' => $request->category_id,
-            'amount' => $request->amount,
-            'transaction_date' => $request->transaction_date,
-            'description' => $request->description,
-        ]);
+        $this->siapkanTabel();
+        DB::transaction(function () use ($request, $transaction) {
+            $transaction->update($request->only('category_id', 'amount', 'transaction_date', 'description'));
+            $this->saveProof($request, $transaction);
+        });
 
         return back()->with('success', 'Data transaksi berhasil diperbarui.');
     }
 
     public function destroy(Transaction $transaction)
     {
-        if ($transaction->proof_file) {
-            try {
-                Storage::disk('public')->delete($transaction->proof_file);
-            } catch (\Throwable $e) {
-                // Abaikan pada lingkungan ephemeral serverless
-            }
-        }
         $transaction->delete();
 
         return back()->with('success', 'Transaksi berhasil dihapus.');
