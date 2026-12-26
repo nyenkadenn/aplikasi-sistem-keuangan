@@ -23,13 +23,13 @@
         .judul-laporan h2 { font-size:14pt; margin:0; }
         .judul-laporan p { margin:4px auto; }
         table { width:100%; border-collapse: collapse; font-size: 9pt; font-variant-numeric: tabular-nums; }
-        .data-table th,.data-table td { border:1px solid #c3cbd6; padding:6px 7px; overflow-wrap:anywhere; }
+        .data-table th,.data-table td { border:1px solid #c3cbd6; padding:5px 7px; overflow-wrap:anywhere; }
         .data-table th { background:#eef1f5; }
         tr,.ttd-table,.kop-wrapper { break-inside:avoid; }
         .text-right { text-align:right; white-space:nowrap; }
-        .mengetahui { margin:34px 0 14px; text-align:center; font-weight:bold; }
+        .mengetahui { margin:24px 0 12px; text-align:center; font-weight:bold; }
         .tanda-tangan { break-inside:avoid; }
-        .nama { margin-top:70px; }
+        .nama { margin-top:62px; }
         .ttd-table { text-align:center; font-size:10pt; }
         .ttd-table td { width:33.33%; vertical-align:top; }
         tfoot { display:table-row-group; }
@@ -64,6 +64,7 @@
         @endif
     </div>
 
+    @php $rp = fn ($n) => ($n < 0 ? '−' : '').'Rp '.number_format(abs($n), 0, ',', '.'); @endphp
     <table class="data-table">
         <thead>
             <tr>
@@ -76,6 +77,13 @@
             </tr>
         </thead>
         <tbody>
+            @if(!$filtered)
+            <tr>
+                <td class="text-center">{{ \Carbon\Carbon::parse($startDate)->subDay()->format('d/m/Y') }}</td>
+                <td colspan="3"><strong>Sisa kas sebelumnya</strong></td>
+                <td colspan="2" class="text-center"><strong>{{ $rp($sisaAwal) }}</strong></td>
+            </tr>
+            @endif
             @forelse($transactions as $item)
             <tr>
                 <td class="text-center">{{ \Carbon\Carbon::parse($item->transaction_date)->format('d/m/Y') }}</td>
@@ -97,6 +105,12 @@
                 <th class="text-right">Rp {{ number_format($totalPemasukan, 0, ',', '.') }}</th>
                 <th class="text-right">Rp {{ number_format($totalPengeluaran, 0, ',', '.') }}</th>
             </tr>
+            @if(!$filtered)
+            <tr>
+                <th colspan="4">Sisa kas akhir</th>
+                <th colspan="2" class="text-center">{{ $rp($sisaAwal + $totalPemasukan - $totalPengeluaran) }}</th>
+            </tr>
+            @endif
         </tfoot>
     </table>
 

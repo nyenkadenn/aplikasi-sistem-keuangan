@@ -74,10 +74,12 @@ class ReportController extends Controller
         $totalPengeluaran = $transactions->where('type', 'pengeluaran')->sum('amount');
         $filtered = in_array($typeFilter, ['pemasukan', 'pengeluaran'], true);
 
+        $sisaAwal = $filtered ? null : Transaction::saldoSebelum($startDate);
         $penanggungJawab = $this->penanggungJawab();
 
         return view('reports.print', compact(
             'penanggungJawab',
+            'sisaAwal',
             'transactions',
             'totalPemasukan',
             'totalPengeluaran',

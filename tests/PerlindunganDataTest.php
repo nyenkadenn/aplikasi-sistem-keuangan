@@ -332,6 +332,18 @@ class PerlindunganDataTest extends TestCase
         $this->get('/transaksi/pemasukan?start_date=2031-01-01&end_date=2031-01-31')->assertOk()->assertDontSee('termasuk sisa kas');
     }
 
+    public function test_cetakan_memuat_sisa_kas(): void
+    {
+        $this->sebagai('bendahara');
+        $lalu = Transaction::saldoSebelum('2031-01-01');
+        $this->catat(['transaction_date' => '2030-12-31', 'amount' => 90000000]);
+        $this->catat(['amount' => 5000]);
+        $rp = fn ($n) => 'Rp ' . number_format($n, 0, ',', '.');
+        $periode = '/laporan/cetak?start_date=2031-01-01&end_date=2031-01-31';
+        $this->get($periode)->assertOk()->assertSeeInOrder(['31/12/2030', 'Sisa kas sebelumnya', $rp($lalu + 90000000), 'Sisa kas akhir', $rp($lalu + 90005000)]);
+        $this->get($periode . '&type=pemasukan')->assertOk()->assertDontSee('Sisa kas');
+    }
+
     public function test_admin_terakhir_tidak_dapat_turun_peran(): void
     {
         $admin = $this->sebagai('admin');
