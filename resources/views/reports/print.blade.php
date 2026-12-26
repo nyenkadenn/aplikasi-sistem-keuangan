@@ -27,10 +27,6 @@
         .data-table th { background:#eef1f5; }
         tr,.ttd-table,.kop-wrapper { break-inside:avoid; }
         .text-right { text-align:right; }
-        .ringkasan { display:grid; grid-template-columns:1fr 1fr; gap:18px 60px; margin:26px 24px; break-inside:avoid; }
-        .ringkasan div { color:var(--warna); font-size:11pt; }
-        .ringkasan strong { display:block; margin-top:5px; padding:7px 14px; border-left:4px solid var(--warna); font-size:14pt; font-weight:normal; }
-        h3 { font-size:13pt; margin:0 0 10px; }
         .mengetahui { margin:34px 0 14px; text-align:center; font-weight:bold; }
         .tanda-tangan { break-inside:avoid; }
         .garis { width:150px; margin:64px auto 6px; border-top:1px solid #59636f; }
@@ -68,18 +64,6 @@
         @endif
     </div>
 
-    <div class="ringkasan">
-        @unless($filtered)
-        <div style="--warna:#1f6fb8">Saldo Awal<strong>Rp {{ number_format($saldoAwal, 0, ',', '.') }}</strong></div>
-        @endunless
-        <div style="--warna:#23803f">Total Pemasukan<strong>Rp {{ number_format($totalPemasukan, 0, ',', '.') }}</strong></div>
-        <div style="--warna:#c0303f">Total Pengeluaran<strong>Rp {{ number_format($totalPengeluaran, 0, ',', '.') }}</strong></div>
-        @unless($filtered)
-        <div style="--warna:#212126">Saldo Akhir<strong>Rp {{ number_format($saldo, 0, ',', '.') }}</strong></div>
-        @endunless
-    </div>
-
-    <h3>Rincian Transaksi</h3>
     <table class="data-table">
         <thead>
             <tr>

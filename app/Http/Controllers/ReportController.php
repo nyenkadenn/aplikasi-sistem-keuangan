@@ -81,10 +81,7 @@ class ReportController extends Controller
 
         $totalPemasukan = $transactions->where('type', 'pemasukan')->sum('amount');
         $totalPengeluaran = $transactions->where('type', 'pengeluaran')->sum('amount');
-        // Saldo awal hanya bermakna bila pemasukan dan pengeluaran ditampilkan bersama.
         $filtered = in_array($typeFilter, ['pemasukan', 'pengeluaran'], true);
-        $saldoAwal = $filtered ? 0.0 : Transaction::saldoSebelum($startDate);
-        $saldo = $saldoAwal + $totalPemasukan - $totalPengeluaran;
 
         $ketuaUser = User::where('role', 'ketua_stasi')->orderBy('id')->first();
         $bendahara = User::where('role', 'bendahara')->orderBy('id')->take(2)->pluck('name');
@@ -93,8 +90,6 @@ class ReportController extends Controller
             'transactions',
             'totalPemasukan',
             'totalPengeluaran',
-            'saldo',
-            'saldoAwal',
             'filtered',
             'startDate',
             'endDate',
