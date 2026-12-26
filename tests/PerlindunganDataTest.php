@@ -84,6 +84,12 @@ class PerlindunganDataTest extends TestCase
         $masuk('sandi-benar', '2.2.2.2')->assertRedirect('/dashboard');
         $this->post('/logout');
 
+        for ($i = 0; $i < 20; $i++) {
+            $masuk('salah', "3.3.3.$i");
+        }
+        $masuk('sandi-benar', '4.4.4.4');
+        $this->assertGuest();
+
         $this->travel(16)->minutes();
         $masuk('sandi-benar')->assertRedirect('/dashboard');
     }

@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Hash;
 class AuthController extends Controller
 {
     private const MAKS_GAGAL = 5;
+    private const MAKS_GAGAL_AKUN = 20;
     private const MENIT_KUNCI = 15;
     private const PLACEHOLDER_HASH = '$2y$12$K.9X0H2iG/9O6k6O0qZ/6.u6uJ5Q6U6uJ5Q6U6uJ5Q6U6uJ5Q6U6u';
 
@@ -34,11 +35,12 @@ class AuthController extends Controller
         $password = $request->password;
 
         // Dihitung di basis data karena cache dan sesi di Vercel tidak dipakai bersama antarpermintaan.
-        // shortcut: dihitung per alamat internet, tambahkan batas per akun bila ada tebakan dari banyak alamat.
+        // Batas per akun menahan tebakan dari alamat internet yang berganti-ganti.
         $this->siapkanTabel();
         DB::table('login_attempts')->where('created_at', '<', now()->subMinutes(self::MENIT_KUNCI))->delete();
         $asal = ['username' => $username, 'ip' => substr((string) $request->header('x-vercel-forwarded-for', $request->ip()), 0, 45)];
-        if (DB::table('login_attempts')->where($asal)->count() >= self::MAKS_GAGAL) {
+        if (DB::table('login_attempts')->where($asal)->count() >= self::MAKS_GAGAL
+            || DB::table('login_attempts')->where('username', $username)->count() >= self::MAKS_GAGAL_AKUN) {
             return back()->withErrors([
                 'username' => 'Terlalu banyak percobaan masuk yang gagal. Coba lagi ' . self::MENIT_KUNCI . ' menit lagi.',
             ])->onlyInput('username');
