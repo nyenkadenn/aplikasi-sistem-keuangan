@@ -356,6 +356,16 @@ class PerlindunganDataTest extends TestCase
         $this->get('/alamat-salah')->assertNotFound()->assertSee('Halaman tidak ditemukan')->assertSee('Kembali ke aplikasi');
     }
 
+    public function test_laporan_dikelompokkan_per_bulan(): void
+    {
+        $this->sebagai('bendahara');
+        $this->catat(['amount' => 5000]);
+        $this->catat(['amount' => 7000, 'transaction_date' => '2031-01-31']);
+        $this->catat(['amount' => 9000, 'transaction_date' => '2031-02-01']);
+        $this->get('/laporan?start_date=2031-01-01&end_date=2031-02-28')->assertOk()
+            ->assertSeeInOrder(['Januari 2031', '2 transaksi', '+Rp 12.000', 'Februari 2031', '1 transaksi', '+Rp 9.000', 'Rp 21.000']);
+    }
+
     public function test_cetakan_memuat_sisa_kas(): void
     {
         $this->sebagai('bendahara');

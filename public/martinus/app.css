@@ -522,6 +522,7 @@ table .avatar{width:34px;height:34px}
 .fold-toggle,.narrow-only{display:none}
 .entries td.nil{color:#66707a}
 .entries td.bidang{min-width:112px}
+.report tbody:not(:last-of-type) tr:last-child td{border-bottom:1px solid var(--line)}
 td strong.red{color:#ad3131}
 @media(max-width:1080px){
   .neraca>div{padding:18px 14px 18px 22px}
@@ -555,6 +556,14 @@ td strong.red{color:#ad3131}
   .foldable{padding-block:4px}
   .foldable.open{padding-bottom:16px}
   .foldable:not(.open)>:not(.fold-toggle){display:none}
+  .report tbody.foldable{padding-block:0}
+  .responsive.entries tr.month{display:block;padding:0}
+  .month button{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:10px 16px;text-align:left}
+  .foldable.open .month button{background:var(--soft)}
+  .month button:focus-visible{outline-offset:-3px}
+  .month strong{font-size:var(--t-lead)}
+  .month-sums{margin-left:auto;display:grid;text-align:right;font-size:var(--t-text);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .month .caret{margin-left:0}
   /* Satu transaksi: keterangan dan nominal, lalu tanggal dan kategori. */
   .entries tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:13px 16px}
   .entries tr td:not(.row-index):not(.empty){display:block;text-align:left;color:var(--muted);font-size:var(--t-text)}

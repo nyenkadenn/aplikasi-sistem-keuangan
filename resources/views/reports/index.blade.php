@@ -43,8 +43,23 @@
         <div class="table-scroll">
             <table class="responsive entries ledger">
                 <thead><tr><th>Tanggal</th><th>Keterangan</th><th>Bidang</th><th>Kategori</th><th>Pemasukan</th><th>Pengeluaran</th></tr></thead>
-                <tbody>
-                @forelse($transactions as $t)
+                @php $perBulan = $transactions->groupBy(fn ($t) => \Carbon\Carbon::parse($t->transaction_date)->format('Y-m')); @endphp
+                {{-- Di HP setiap bulan dilipat; di layar lebar baris judul bulan tidak tampil. --}}
+                @forelse($perBulan as $bulan => $isi)
+                @php $jumlah = $isi->groupBy('type')->map->sum('amount'); @endphp
+                <tbody class="foldable {{ $perBulan->count() === 1 ? 'open' : '' }}">
+                    <tr class="fold-toggle month"><td colspan="6">
+                        <button type="button" data-fold aria-expanded="{{ $perBulan->count() === 1 ? 'true' : 'false' }}">
+                            <span><strong>{{ \Carbon\Carbon::parse($bulan.'-01')->translatedFormat('F Y') }}</strong><small>{{ $isi->count() }} transaksi</small></span>
+                            <span class="month-sums">
+                                @foreach(['pemasukan' => '+', 'pengeluaran' => '−'] as $jenis => $tanda)
+                                @if(isset($jumlah[$jenis]))<span class="sum {{ $jenis }}">{{ $tanda }}{{ $rupiah($jumlah[$jenis]) }}</span>@endif
+                                @endforeach
+                            </span>
+                            <svg class="icon caret"><use href="#i-ChevronDown"/></svg>
+                        </button>
+                    </td></tr>
+                    @foreach($isi as $t)
                     <tr>
                         <td class="nowrap when" data-label="Tanggal">{{ \Carbon\Carbon::parse($t->transaction_date)->format('d/m/Y') }}</td>
                         <td class="lead"><strong>{{ $t->judul }}</strong></td>
@@ -53,10 +68,11 @@
                         <td class="num sum pemasukan {{ $t->type === 'pemasukan' ? 'money' : 'nil' }}" data-label="Pemasukan">{{ $t->type === 'pemasukan' ? $rupiah($t->amount) : '–' }}</td>
                         <td class="num sum pengeluaran {{ $t->type === 'pengeluaran' ? 'money' : 'nil' }}" data-label="Pengeluaran">{{ $t->type === 'pengeluaran' ? $rupiah($t->amount) : '–' }}</td>
                     </tr>
-                @empty
-                    <tr><td class="empty" colspan="6">Tidak ada transaksi yang sesuai dengan periode dan jenis yang dipilih.</td></tr>
-                @endforelse
+                    @endforeach
                 </tbody>
+                @empty
+                <tbody><tr><td class="empty" colspan="6">Tidak ada transaksi yang sesuai dengan periode dan jenis yang dipilih.</td></tr></tbody>
+                @endforelse
                 <tfoot><tr><th colspan="4">Total Periode ini</th><th class="num">{{ $rupiah($totalPemasukan) }}</th><th class="num">{{ $rupiah($totalPengeluaran) }}</th></tr></tfoot>
             </table>
         </div>
