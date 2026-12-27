@@ -110,6 +110,7 @@ class TransactionController extends Controller
     {
         abort_unless(in_array($type, ['pemasukan', 'pengeluaran']), 404);
 
+        $request->merge(['amount' => $this->angka($request->amount)]);
         $request->validate([
             'category_id' => $this->categoryRule($type),
             'amount' => 'required|numeric|min:100|max:9999999999999',
@@ -136,6 +137,7 @@ class TransactionController extends Controller
 
     public function update(Request $request, Transaction $transaction)
     {
+        $request->merge(['amount' => $this->angka($request->amount)]);
         $request->validate([
             'category_id' => $this->categoryRule($transaction->type),
             'amount' => 'required|numeric|min:100|max:9999999999999',

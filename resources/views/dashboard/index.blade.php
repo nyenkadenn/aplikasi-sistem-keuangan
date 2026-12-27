@@ -1,6 +1,5 @@
 @extends('layouts.app')
 @section('page_title', 'Dashboard')
-@section('page_subtitle', 'Selamat datang, '.auth()->user()->name)
 
 @section('page_actions')
     @if($canWrite)

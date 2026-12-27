@@ -36,6 +36,9 @@ class BudgetController extends Controller
     /** Menyimpan seluruh tabel sekaligus. Jumlah yang dikosongkan berarti kategori itu tidak dianggarkan. */
     public function store(Request $request)
     {
+        if (is_array($request->nilai)) {
+            $request->merge(['nilai' => array_map($this->angka(...), $request->nilai)]);
+        }
         $request->validate([
             'year' => 'required|digits:4|integer|min:1000',
             'type' => 'required|in:pemasukan,pengeluaran',

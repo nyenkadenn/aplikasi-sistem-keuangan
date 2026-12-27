@@ -4,9 +4,18 @@
     <button class="btn primary" data-open="transaction-create"><svg class="icon"><use href="#i-Plus"/></svg>Tambah {{ ucfirst($type) }}</button>
 @endsection
 @section('content')
+@php
+    $tgl = fn ($nama) => request($nama) ? \Carbon\Carbon::parse(request($nama))->format('d/m/Y') : null;
+    $saringan = implode(', ', array_filter([
+        request('q') ? '“'.request('q').'”' : null,
+        $tgl('start_date') ? 'dari '.$tgl('start_date') : null,
+        $tgl('end_date') ? 'sampai '.$tgl('end_date') : null,
+        $categories->firstWhere('id', request('category_id'))?->name,
+    ]));
+@endphp
 <div class="stack">
-    <form action="{{ route('transactions.index', $type) }}" method="get" class="panel filters foldable {{ request()->hasAny(['start_date', 'end_date', 'category_id', 'q']) ? 'open' : '' }}" data-dates>
-        <button type="button" class="fold-toggle" data-fold aria-expanded="{{ request()->hasAny(['start_date', 'end_date', 'category_id', 'q']) ? 'true' : 'false' }}"><svg class="icon"><use href="#i-ListFilter"/></svg>Cari dan saring<svg class="icon caret"><use href="#i-ChevronDown"/></svg></button>
+    <form action="{{ route('transactions.index', $type) }}" method="get" class="panel filters foldable" data-dates>
+        <button type="button" class="fold-toggle" data-fold aria-expanded="false"><svg class="icon"><use href="#i-ListFilter"/></svg><span>Cari dan saring @if($saringan)<small>{{ $saringan }}</small>@endif</span><svg class="icon caret"><use href="#i-ChevronDown"/></svg></button>
         <label class="field search">Pencarian<input type="search" name="q" placeholder="Cari keterangan" value="{{ request('q') }}"></label>
         @include('partials.quick-period')
         <label class="field">Tanggal awal<input type="date" name="start_date" value="{{ request('start_date') }}"></label>
@@ -56,7 +65,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7" class="empty">Tidak ada {{ $type }} yang sesuai.</td></tr>
+                    <tr><td colspan="7" class="empty">Tidak ada {{ $type }} yang sesuai.@if($saringan) <a class="text-link" href="{{ route('transactions.index', $type) }}">Hapus filter</a>@endif</td></tr>
                 @endforelse
                 </tbody>
             </table>

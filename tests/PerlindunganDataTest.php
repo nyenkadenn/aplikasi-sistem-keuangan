@@ -266,7 +266,7 @@ class PerlindunganDataTest extends TestCase
         $this->travelTo('2031-03-10');
         $this->sebagai('bendahara');
         $sampai = fn ($bulan) => fn ($charts) => $charts['bulanan']['sampai'] === $bulan;
-        $this->get('/dashboard')->assertOk()->assertSee('Selamat datang, ')->assertViewHas('charts', $sampai(3));
+        $this->get('/dashboard')->assertOk()->assertSee('Selamat datang,')->assertViewHas('charts', $sampai(3));
         $this->catat(['transaction_date' => '2031-05-01']);
         $this->get('/dashboard')->assertViewHas('charts', $sampai(5));
     }
@@ -330,6 +330,30 @@ class PerlindunganDataTest extends TestCase
         $this->catat();
         $this->get('/transaksi/pemasukan?start_date=2030-12-31&end_date=2031-01-31')->assertOk()->assertSee('termasuk sisa kas tahun lalu Rp 70.000');
         $this->get('/transaksi/pemasukan?start_date=2031-01-01&end_date=2031-01-31')->assertOk()->assertDontSee('termasuk sisa kas');
+    }
+
+    public function test_nominal_boleh_memakai_titik_ribuan(): void
+    {
+        $this->sebagai('admin');
+        foreach (['250.000' => 250000, '1.500.000' => 1500000, '66000' => 66000, '66000.00' => 66000, '1.250,50' => 1250.5] as $tulis => $nilai) {
+            $transaksi = $this->catat(['amount' => (string) $tulis]);
+            $this->assertEquals($nilai, $transaksi->amount);
+        }
+        $isi = $transaksi->only('category_id', 'transaction_date', 'description');
+        $this->put('/transaksi/item/' . $transaksi->id, $isi + ['amount' => '2.000.000'])->assertSessionHasNoErrors();
+        $this->assertEquals(2000000, $transaksi->fresh()->amount);
+        foreach (['250,000', '2.50.000', '99', 'abc'] as $salah) {
+            $this->post('/transaksi/pemasukan', $isi + ['amount' => $salah])->assertSessionHasErrors('amount');
+        }
+
+        $id = Category::firstWhere('type', 'pengeluaran')->id;
+        $this->post('/anggaran', ['year' => 2031, 'type' => 'pengeluaran', 'nilai' => [$id => '4.000.000']])->assertSessionHasNoErrors();
+        $this->assertEquals(4000000, Budget::where('year', 2031)->where('category_id', $id)->value('allocated_amount'));
+    }
+
+    public function test_halaman_galat_berbahasa_indonesia(): void
+    {
+        $this->get('/alamat-salah')->assertNotFound()->assertSee('Halaman tidak ditemukan')->assertSee('Kembali ke aplikasi');
     }
 
     public function test_cetakan_memuat_sisa_kas(): void

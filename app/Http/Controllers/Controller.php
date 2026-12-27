@@ -25,6 +25,13 @@ class Controller extends BaseController
             && (int) $m[1] > 0 && checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? $value : null;
     }
 
+    /** "250.000" atau "250.000,50" menjadi angka biasa. Tanpa ini PHP membaca "250.000" sebagai 250. */
+    protected function angka($nilai)
+    {
+        return is_string($nilai) && preg_match('/^(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{0,2}))?$/', trim($nilai), $m)
+            ? str_replace('.', '', $m[1]) . (($m[2] ?? '') === '' ? '' : '.' . $m[2]) : $nilai;
+    }
+
     /** Kata pencarian dalam bentuk pola LIKE, atau null bila kosong atau salah tulis. */
     protected function polaCari(Request $request): ?string
     {

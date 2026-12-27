@@ -31,7 +31,7 @@
                 @endforeach
             </select>
         </label>
-        <label class="field">Nominal (Rp)<input name="amount" type="number" min="100" step="0.01" placeholder="Contoh 250000" required></label>
+        <label class="field">Nominal (Rp)<input name="amount" inputmode="numeric" autocomplete="off" data-rupiah placeholder="Contoh 250.000" required></label>
         <label class="field">Keterangan<textarea name="description" rows="2" required maxlength="255" placeholder="Tuliskan keperluan transaksi"></textarea></label>
         <div class="field-pair">
             <div><label class="field">Bidang (opsional)<input name="bidang" maxlength="50" list="{{ $formKey }}-bidang" placeholder="Contoh Liturgi" autocomplete="off"></label></div>

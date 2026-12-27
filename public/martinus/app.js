@@ -37,6 +37,34 @@
             }
         });
     }
+    // Nominal ditulis dengan titik ribuan, misalnya 250.000. Koma hanya untuk sen, paling banyak dua angka.
+    const rupiah = text => {
+        let [whole, ...rest] = text.replace(/[^\d,]/g, '').split(',');
+        let cents = rest.join('');
+        const comma = rest.length && cents.length <= 2;
+        if (!comma) whole += cents;
+        whole = whole.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, '.');
+        return comma ? whole + ',' + cents : whole;
+    };
+    // Isi dari server memakai titik sebagai tanda sen, misalnya 250000.00.
+    const setRupiah = input => { input.value = rupiah(input.value.replace(/^(\d+)\.(\d{1,2})$/, (_, a, b) => +b ? a + ',' + b : a)); };
+    all('[data-rupiah]').forEach(setRupiah);
+    document.addEventListener('input', e => {
+        const input = e.target;
+        if (!input.matches('[data-rupiah]')) return;
+        const count = s => s.replace(/\./g, '').length;
+        const after = count(input.value.slice(input.selectionEnd));
+        input.value = rupiah(input.value);
+        let at = input.value.length;
+        while (at > 0 && count(input.value.slice(at)) < after) at--;
+        input.setSelectionRange(at, at);
+    });
+    // Mulai di isian pertama, bukan di tombol Tutup.
+    const openDialog = dialog => {
+        dialog.showModal();
+        $('form :is(button,select,input:not([type=hidden]))', dialog)?.focus();
+    };
+
     // Pesan per kolom. Tampil di bawah kolom dan hilang saat isinya diperbaiki.
     const clearNote = input => {
         const note = input.id && document.getElementById(input.id + '-note');
@@ -77,7 +105,7 @@
         if (btn.hasAttribute('data-fold')) btn.setAttribute('aria-expanded', String(btn.closest('.foldable').classList.toggle('open')));
         if (btn.hasAttribute('data-dismiss')) btn.closest('.notice').remove();
         if (btn.hasAttribute('data-close')) btn.closest('dialog').close('cancel');
-        if (btn.dataset.open) document.getElementById(btn.dataset.open).showModal();
+        if (btn.dataset.open) openDialog(document.getElementById(btn.dataset.open));
         if (btn.dataset.edit) {
             const dialog = document.getElementById(btn.dataset.edit);
             const form = $('form', dialog);
@@ -87,7 +115,8 @@
             for (const [key,value] of Object.entries(JSON.parse(btn.dataset.fields))) {
                 if (form.elements.namedItem(key)) form.elements.namedItem(key).value = value ?? '';
             }
-            dialog.showModal();
+            all('[data-rupiah]', form).forEach(setRupiah);
+            openDialog(dialog);
         }
         if (btn.dataset.type) {
             const form = btn.form;
@@ -140,6 +169,7 @@
             inputs.forEach(el => {
                 const secret = ['file', 'password'].includes(el.type);
                 if (!secret && !el.disabled) el.value = old[el.name] ?? '';
+                if (el.matches('[data-rupiah]')) setRupiah(el);
                 if (errors[el.name]) addNote(el, errors[el.name], true);
                 else if (retype.includes(el.name)) addNote(el, el.type === 'file' ? 'Pilih ulang file ini.' : 'Ketik ulang kata sandi ini.', false);
             });

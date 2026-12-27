@@ -223,6 +223,8 @@ dialog::backdrop{background:#281b2390;backdrop-filter:blur(2px)}
 .login-box .notice{margin:18px 0 0}
 .login-box input:not([type=hidden]){min-height:50px;font-size:var(--t-lead)}
 .login-box .primary{min-height:49px;margin-top:4px;font-size:var(--t-lead)}
+.login-box .galat{text-align:center;color:var(--text);margin:10px 0 20px}
+.login-box a.primary{width:100%}
 .login-help{text-align:center;font-size:var(--t-text);color:var(--muted);padding-top:18px}
 @media(min-width:961px){
   .folded{--side:82px}
@@ -447,7 +449,7 @@ table .avatar{width:34px;height:34px}
   .responsive tr td.manage{position:absolute;right:12px;top:11px}
   .responsive td[data-label]:before{content:attr(data-label);font-weight:450;font-size:var(--t-text);white-space:nowrap;color:var(--muted)}
   .responsive tr td.empty{display:block}
-  .responsive.budget-table input[type=number]{min-width:0}
+  .responsive.budget-table input[data-rupiah]{min-width:0}
   .parsed{max-height:670px}
   #searchFileRows{max-width:none}
   .import form{gap:18px}
@@ -513,12 +515,13 @@ table .avatar{width:34px;height:34px}
 .tabs a:hover{color:var(--wine)}
 .tabs a[aria-current]{color:var(--wine);border-color:var(--wine)}
 .budget-table input{width:100%;min-width:0}
-.budget-table input[type=number]{text-align:right;min-width:150px}
+.budget-table input[data-rupiah]{text-align:right;min-width:150px}
 .budget-table input[aria-invalid]{border-color:#a12626}
 .save-bar{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;padding:16px 24px}
 .save-bar p{color:var(--muted);font-size:var(--t-text)}
 .fold-toggle,.narrow-only{display:none}
 .entries td.nil{color:#66707a}
+.entries td.bidang{min-width:112px}
 td strong.red{color:#ad3131}
 @media(max-width:1080px){
   .neraca>div{padding:18px 14px 18px 22px}
@@ -545,7 +548,8 @@ td strong.red{color:#ad3131}
   .wide-only,.responsive tr td.wide-only{display:none}
   .narrow-only{display:inline}
   /* Filter dilipat agar daftar langsung terlihat. */
-  .fold-toggle{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;font-weight:570;color:var(--text)}
+  .fold-toggle{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;font-weight:570;color:var(--text);text-align:left}
+  .fold-toggle span{min-width:0;overflow-wrap:anywhere}
   .fold-toggle .caret{margin-left:auto}
   .foldable.open .caret{transform:rotate(180deg)}
   .foldable{padding-block:4px}
@@ -595,4 +599,4 @@ td strong.red{color:#ad3131}
   .neraca .term:first-child:not(:has(.sign)) span{padding-left:33px}
   .budget-use dd{font-size:var(--t-lead)}
 }
-.lead small a{text-decoration:underline;text-underline-offset:2px}
+.lead small a{display:inline-flex;align-items:center;gap:4px;min-height:28px;text-decoration:underline;text-underline-offset:2px}

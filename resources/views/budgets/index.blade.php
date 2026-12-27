@@ -62,7 +62,7 @@
                         <td class="num" data-label="Sudah diterima">{{ $rp($used) }}</td>
                         @endif
                         <td data-label="Catatan"><input name="catatan[{{ $c->id }}]" maxlength="500" aria-label="Catatan {{ $c->name }}" value="{{ old('catatan.'.$c->id, $b?->notes) }}"></td>
-                        <td data-label="Jumlah anggaran (Rp)"><input type="number" name="nilai[{{ $c->id }}]" min="0" step="0.01" placeholder="Belum diisi" aria-label="Jumlah anggaran {{ $c->name }}" @error('nilai.'.$c->id) aria-invalid="true" @enderror value="{{ old('nilai.'.$c->id, $b ? (float) $b->allocated_amount : '') }}"></td>
+                        <td data-label="Jumlah anggaran (Rp)"><input name="nilai[{{ $c->id }}]" inputmode="numeric" autocomplete="off" data-rupiah placeholder="Belum diisi" aria-label="Jumlah anggaran {{ $c->name }}" @error('nilai.'.$c->id) aria-invalid="true" @enderror value="{{ old('nilai.'.$c->id, $b ? (float) $b->allocated_amount : '') }}"></td>
                     </tr>
                 @empty
                     <tr><td class="empty" colspan="6">Tidak ada kategori {{ $type }}. Silakan tambahkan di menu <a class="text-link" href="{{ route('kategori.index') }}">Kategori</a>.</td></tr>
