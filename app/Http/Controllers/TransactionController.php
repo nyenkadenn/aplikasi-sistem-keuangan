@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\MembacaNominal;
+use App\Http\Controllers\Concerns\MenyaringDaftar;
+use App\Http\Controllers\Concerns\MenyiapkanTabel;
 use App\Models\Category;
 use App\Models\Transaction;
 use Illuminate\Http\Request;
@@ -11,6 +14,8 @@ use Illuminate\Validation\ValidationException;
 
 class TransactionController extends Controller
 {
+    use MembacaNominal, MenyaringDaftar, MenyiapkanTabel;
+
     public function index(Request $request, $type)
     {
         abort_unless(in_array($type, ['pemasukan', 'pengeluaran']), 404);

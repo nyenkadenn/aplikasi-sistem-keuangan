@@ -1,42 +1,29 @@
 <?php
 
-namespace Tests;
+namespace Tests\Feature;
 
 use App\Models\Budget;
 use App\Models\Category;
 use App\Models\Transaction;
 use App\Models\User;
-use Illuminate\Contracts\Console\Kernel;
-use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
-use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
 
 /**
  * Perlu PostgreSQL lokal yang sudah diisi SUPABASE_SETUP.sql:
- * DB_HOST=127.0.0.1 DB_SSLMODE=disable vendor/bin/phpunit --bootstrap vendor/autoload.php tests
+ * composer test (alamat basis data ada di phpunit.xml)
  */
 class PerlindunganDataTest extends TestCase
 {
     use DatabaseTransactions;
 
-    public function createApplication()
-    {
-        $app = require __DIR__ . '/../bootstrap/app.php';
-        $app->make(Kernel::class)->bootstrap();
-        // Jangan pernah berjalan terhadap basis data asli.
-        if ($app['config']['database.connections.pgsql.host'] !== '127.0.0.1') {
-            throw new \RuntimeException('Tes hanya boleh memakai basis data lokal (DB_HOST=127.0.0.1).');
-        }
-
-        return $app;
-    }
-
     protected function setUp(): void
     {
         parent::setUp();
-        $this->withoutMiddleware(VerifyCsrfToken::class);
+        $this->withoutMiddleware(PreventRequestForgery::class);
         User::query()->update(['password' => bcrypt('sandi-benar')]);
     }
 

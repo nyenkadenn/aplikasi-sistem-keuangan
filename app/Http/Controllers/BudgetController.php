@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\MembacaNominal;
 use App\Models\Budget;
 use App\Models\Category;
 use App\Models\Transaction;
@@ -10,6 +11,8 @@ use Illuminate\Support\Facades\DB;
 
 class BudgetController extends Controller
 {
+    use MembacaNominal;
+
     public function index(Request $request)
     {
         $year = filter_var($request->input('year'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1000, 'max_range' => 9999]]) ?: now()->year;

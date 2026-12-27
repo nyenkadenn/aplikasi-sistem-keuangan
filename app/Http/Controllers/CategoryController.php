@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\MenyaringDaftar;
 use App\Models\Category;
 use App\Models\Transaction;
 use Illuminate\Http\Request;
@@ -9,6 +10,8 @@ use Illuminate\Validation\ValidationException;
 
 class CategoryController extends Controller
 {
+    use MenyaringDaftar;
+
     public function index(Request $request)
     {
         $query = Category::withCount('transactions')->withSum('transactions', 'amount')->withMax('transactions', 'transaction_date');

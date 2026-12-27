@@ -24,3 +24,12 @@ Aplikasi berbasis web (Laravel 13 + PostgreSQL Supabase + Vercel Serverless) unt
    - `APP_KEY` = *`App Key`*
    - `DB_PASSWORD` = *(password database Supabase Anda)*
 4. Klik **Deploy**.
+
+## Menjalankan di Komputer Sendiri
+Perlu PHP 8.3, Composer, dan PostgreSQL yang sudah diisi `SUPABASE_SETUP.sql`.
+1. `composer install`
+2. Salin `.env.example` menjadi `.env`, lalu isi data PostgreSQL lokal.
+3. `php artisan key:generate`
+4. `php artisan serve`
+
+Tes dijalankan dengan `composer test` dan hanya mau memakai basis data lokal.

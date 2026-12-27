@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\MenyaringDaftar;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -9,6 +10,8 @@ use Illuminate\Validation\ValidationException;
 
 class UserController extends Controller
 {
+    use MenyaringDaftar;
+
     public function index(Request $request)
     {
         $perPage = $this->barisPerHalaman($request);

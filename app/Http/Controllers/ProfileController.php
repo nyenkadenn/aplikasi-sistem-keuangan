@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\MemuatPenanggungJawab;
+use App\Http\Controllers\Concerns\MenyiapkanTabel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -9,6 +11,8 @@ use Illuminate\Validation\ValidationException;
 
 class ProfileController extends Controller
 {
+    use MemuatPenanggungJawab, MenyiapkanTabel;
+
     public function index()
     {
         $user = auth()->user();

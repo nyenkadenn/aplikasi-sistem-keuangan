@@ -2,11 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\MemuatPenanggungJawab;
+use App\Http\Controllers\Concerns\MenyaringDaftar;
 use App\Models\Transaction;
 use Illuminate\Http\Request;
 
 class ReportController extends Controller
 {
+    use MemuatPenanggungJawab, MenyaringDaftar;
+
     private function resolveDates(Request $request): array
     {
         // Tanggal kosong atau tidak valid memakai awal/akhir tahun berjalan.

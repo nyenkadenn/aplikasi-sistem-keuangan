@@ -5,7 +5,7 @@
 1. Buat salinan proyek yang sedang dipakai dan cadangkan basis data. Uji perubahan di salinan lokal atau staging lebih dulu.
 2. Salin folder `resources/views` dan `public/martinus` beserta seluruh isinya. Pertahankan logo dan favicon asli di folder `public`.
 3. Gabungkan perubahan pada `routes/web.php`, `app/Providers/AppServiceProvider.php`, serta tiga berkas di `app/Http/Controllers` yaitu `DashboardController.php`, `TransactionController.php`, dan `ReportController.php`. Dasbor baru memerlukan data dari controller baru. Rute aset melayani CSS, JavaScript, font dan gambar ketika semua URL diarahkan ke Laravel.
-4. Jika salinan Anda masih sama dengan ZIP awal, gunakan juga `app/Console/Kernel.php` yang sudah diperbaiki. Nama kelas konsol kini sesuai dengan bootstrap Laravel.
+4. Kerangka proyek mengikuti susunan resmi Laravel 13. Middleware dan rute didaftarkan di `bootstrap/app.php`, jadi berkas `Kernel.php`, `Handler.php`, dan `RouteServiceProvider.php` dari salinan lama tidak dipakai lagi.
 5. Pertahankan konfigurasi lokal, termasuk `.env`, kunci aplikasi, dependensi yang sudah sesuai, dan koneksi basis data. Desain ini tidak memerlukan perubahan skema. Untuk pembaruan tampilan, jangan jalankan ulang SQL penyiapan, seeder atau migrasi yang menghapus data.
 6. Jika instalasi memakai cache, setelah proses penggabungan jalankan `php artisan view:clear` dan `php artisan route:clear` pada salinan yang akan diuji. Tidak ada proses kompilasi frontend yang diperlukan.
 

@@ -1,5 +1,5 @@
 {
-    "name": "laravel/si-keuangan-gereja",
+    "name": "gereja-selorejo/si-keuangan",
     "type": "project",
     "description": "Sistem Informasi Pengelolaan Keuangan Kas Gereja St. Martinus Selorejo",
     "license": "MIT",
@@ -22,6 +22,7 @@
         }
     },
     "scripts": {
+        "test": "phpunit",
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
             "@php artisan package:discover --ansi"
